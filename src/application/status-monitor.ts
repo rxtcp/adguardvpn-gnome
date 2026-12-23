@@ -36,16 +36,17 @@ export class StatusMonitor {
         const {client, state, view, selection} = this;
         if (state.busy || this.checking || state.findingFastest || client.cancelled)
             return;
-        if (!client.available) {
-            view.subtitle = 'AdGuard VPN controller not found';
+        if (!client.cliPath) {
+            view.subtitle = 'AdGuard VPN CLI not found';
             view.checked = false;
             this.onConnectedChanged(false);
             return;
         }
         this.checking = true;
+        const {actionVersion} = state;
         try {
-            const result = await client.runAction(['status'], 6);
-            if (client.cancelled || state.busy || state.findingFastest)
+            const result = await client.run(['status'], 6);
+            if (this.shouldDiscard(actionVersion))
                 return;
             const status = parseStatus(result.output);
             const now = GLib.get_monotonic_time(), recentlyRequested = state.isStarting(now);
@@ -73,11 +74,18 @@ export class StatusMonitor {
                         ? 'Checking VPN…' : 'Status unavailable';
             }
         } catch (error) {
-            if (!client.cancelled)
+            if (!this.shouldDiscard(actionVersion))
                 view.subtitle = state.isStarting(GLib.get_monotonic_time()) ? 'Connecting…'
                     : `Status check failed: ${errorMessage(error)}`;
         } finally {
             this.checking = false;
+            // The action's refresh may have found this status request still running.
+            if (actionVersion !== state.actionVersion)
+                void this.refresh();
         }
+    }
+
+    private shouldDiscard(actionVersion: number): boolean {
+        return this.client.cancelled || actionVersion !== this.state.actionVersion || this.state.findingFastest;
     }
 }
