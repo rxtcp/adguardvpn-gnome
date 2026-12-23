@@ -125,6 +125,20 @@ class PrivilegedBoundaryTests(unittest.TestCase):
                 if active:
                     self.assertIn('systemd stop failed', output.getvalue())
 
+    def test_disconnect_timeout_still_requests_service_stop(self):
+        cli = [str(control.CLI), 'disconnect']
+        service = [control.SYSTEMCTL, 'stop', control.UNIT]
+        for service_code, expected in ((0, 0), (1, 1)):
+            output = io.StringIO()
+            with self.subTest(service_code=service_code), \
+                 patch.object(control, 'is_active', return_value=True), \
+                 patch.object(control, 'invoke', side_effect=[subprocess.TimeoutExpired(cli, 20),
+                    subprocess.CompletedProcess([], service_code, '')]) as invoke, \
+                 redirect_stdout(output), redirect_stderr(output):
+                self.assertEqual(control.stop(), expected)
+                self.assertEqual([call.args[0] for call in invoke.call_args_list], [cli, service])
+                self.assertIn('systemd stop failed' if expected else 'timed out', output.getvalue())
+
     def test_connect_does_not_start_after_failed_stop(self):
         with patch.object(control, 'is_active', return_value=True), \
              patch.object(control, 'stop', return_value=1), patch.object(control, 'invoke') as invoke, \
