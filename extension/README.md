@@ -22,11 +22,13 @@ Local GNOME Shell extension for Fedora Workstation.
 - Both country and city lists support mouse-wheel and touchpad scrolling. The scroll area adapts to screen height and resets to the top when navigating or reopening the menu.
 - A system panel indicator is displayed while the VPN is connected.
 
-If a connection command fails, the notification shows the CLI error. Select
-**Retry in Terminal** from the server menu to repeat that operation in Ptyxis
-or another supported terminal. The CLI can then prompt for the administrator
-password for TUN operations. Connection changes and site exclusion saves are
-paused while that terminal command runs.
+When you start a connection, the extension opens Ptyxis or another supported
+terminal. Enter the administrator password there if the CLI requests it and
+press Enter. The window closes when the command finishes, and the extension
+checks the VPN status. Connection changes and site exclusion saves wait for
+the terminal command to finish. If it fails, select **Retry in Terminal** to
+try again. A failed manual retry keeps the terminal open so you can read the
+error. Press Enter to close that window.
 
 ## Add a site exclusion
 

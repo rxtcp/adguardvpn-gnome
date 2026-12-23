@@ -82,7 +82,7 @@ for (const fastest of [false, true]) test(`switch retry tracks whether disconnec
         const app = await start({programs: {'adguardvpn-cli': '/cli', kgx: '/kgx'}});
         app.commands.push({output: 'Connected to Miami'}); await app.refresh();
         await app.press('🇺🇸 United States');
-        app.commands.push({success: disconnected}); if (disconnected) app.commands.push({success: false});
+        app.commands.push({success: disconnected});
         if (fastest) await app.press('⚡ Connect to fastest server');
         else {
             // Select another city after refreshing the catalog.
@@ -90,7 +90,8 @@ for (const fastest of [false, true]) test(`switch retry tracks whether disconnec
             await app.press('Refresh server list'); await app.press('🇺🇸 United States');
             await app.press('New York — 5 ms');
         }
-        assert.equal(app.calls.filter(call => call.flags === 0).length, 0);
+        assert.equal(app.calls.filter(call => call.flags === 0).length, disconnected ? 1 : 0);
+        if (disconnected) await app.finishTerminalAction(false);
         await app.press('Retry in Terminal');
         const terminal = app.calls.at(-1);
         assert.equal(terminal.flags, 0);

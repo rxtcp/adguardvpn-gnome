@@ -176,15 +176,17 @@ test('does not save during connection startup or start VPN operations during a s
 
 test('a terminal retry cannot start another VPN mutation during a save', async () => {
     const app = await start({programs: {'adguardvpn-cli': '/cli', ptyxis: '/ptyxis'}});
-    app.commands.push({success: false, output: 'Permission denied'});
     await app.click();
+    await app.finishTerminalAction(false);
     const dialog = await open(app);
     dialog.initialKeyFocus.set_text('example.com');
     app.commands.push({deferred: true}, {output: savedList});
     button(dialog, 'Add').emit('clicked');
     const save = app.processes.at(-1);
+    const count = app.calls.length;
+    await app.click();
     await app.press('Retry in Terminal');
-    assert.ok(app.calls.every(call => call.argv[0] !== '/ptyxis'));
+    assert.equal(app.calls.length, count);
     save.complete();
     await app.settle();
     await app.press('Retry in Terminal');

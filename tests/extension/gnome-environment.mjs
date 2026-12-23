@@ -242,11 +242,12 @@ export async function createEnvironment(options = {}) {
             terminalDirectories.add(`${directory}/running`);
             return true;
         },
-        async finishTerminalAction() {
+        async finishTerminalAction(success = true) {
             const directory = calls.findLast(call => call.flags === 0).argv.at(-4);
             terminalDirectories.delete(`${directory}/pending`);
             terminalDirectories.delete(`${directory}/running`);
-            terminalDirectories.delete(directory);
+            if (success) terminalDirectories.delete(directory);
+            else terminalDirectories.add(`${directory}/failed`);
             await this.checkTerminalAction();
         },
         async checkTerminalAction() {

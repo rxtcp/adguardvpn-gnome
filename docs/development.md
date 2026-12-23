@@ -7,7 +7,7 @@
 | `src/extension.ts` | GNOME enable/disable and panel integration. |
 | `src/domain/` | Typed values, CLI output parsing, location grouping/sorting and preference validation. No GNOME imports. |
 | `src/platform/` | Executable discovery, GLib preference files, bounded/cancellable Gio subprocesses and terminal fallback. |
-| `src/application/connection-controller.ts` | Connect, disconnect, switch sequencing, and explicit terminal retry. |
+| `src/application/connection-controller.ts` | Connect, disconnect, switch sequencing, and terminal launch and retry. |
 | `src/application/status-monitor.ts` | Eight-second polling, confirmed connection state and startup/status grace periods. |
 | `src/application/location-selection.ts` | Saved default, country resolution and display labels. |
 | `src/application/site-exclusions.ts` | CLI reads and writes for the General exclusion list, serialized with connection actions. |
@@ -62,10 +62,13 @@ and the Back button. Connect directly, switch locations, select global/country
 fastest, disconnect, then disable/re-enable the extension. Verify saved defaults
 after a new login and inspect the Shell journal for errors.
 
-On Fedora, also exercise a TUN connection that prompts for administrator
-approval. Verify that the notification reports the CLI error. Use the keyboard
-to select **Retry in Terminal** and check that the toggle picks up the confirmed
-status after the CLI connects.
+On Fedora, with authorization for a live TUN connection, verify that starting
+the connection opens a dedicated terminal. Enter the requested password and
+press Enter. Verify that the window closes when the CLI exits and the toggle
+shows the confirmed VPN status. Close the terminal during a separate password
+prompt and check that the toggle becomes available again. Select
+**Retry in Terminal** from the keyboard and verify that a failed manual retry
+keeps the error visible until Enter.
 
 With authorization to update the test VPN profile, open **Add Site Exclusion…**
 from the keyboard and add a test domain. Verify the saved General list and the

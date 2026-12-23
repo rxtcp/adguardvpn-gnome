@@ -10,25 +10,32 @@ export function isTerminalActionRunning(): boolean {
     return terminalActionRunning;
 }
 
-export function openActionTerminal(cliPath: string, action: TerminalAction, location = ''): Promise<void> {
+export function openActionTerminal(cliPath: string, action: TerminalAction, location = '',
+    presentation: 'automatic' | 'retry' = 'retry'): Promise<boolean> | null {
     const terminal = ['ptyxis', 'kgx', 'gnome-terminal', 'konsole', 'xterm']
         .map(name => GLib.find_program_in_path(name)).find(path => path !== null);
     if (!terminal)
-        throw new Error('No supported terminal found');
+        return null;
 
-    const directory = GLib.dir_make_tmp('adguardvpn-gnome-retry-XXXXXX');
+    const directory = GLib.dir_make_tmp('adguardvpn-gnome-terminal-XXXXXX');
     const pending = `${directory}/pending`;
     if (GLib.mkdir_with_parents(pending, 0o700) !== 0) {
         GLib.rmdir(directory);
-        throw new Error('Could not prepare the terminal retry');
+        throw new Error('Could not prepare the terminal command');
     }
-    // The atomic rename lets the shell claim the retry, or the launcher cancel it before it starts.
-    // The shell drops its marker when the VPN action returns, even if the terminal window stays open.
+    // The shell claims the pending directory atomically and publishes the result before showing any error.
     const script = [
         'session=$1',
         'shift',
-        'finish() { rmdir -- "$session/running" "$session" 2>/dev/null || :; }',
-        'trap finish EXIT',
+        'finish() {',
+        '  [ -d "$session/running" ] || return 0',
+        '  if [ "$1" -eq 0 ]; then',
+        '    rmdir -- "$session/running" "$session"',
+        '  else',
+        '    mv -T -- "$session/running" "$session/failed"',
+        '  fi',
+        '}',
+        'trap \'finish "$?"\' EXIT',
         'trap "exit 129" HUP',
         'trap "exit 130" INT',
         'trap "exit 143" TERM',
@@ -43,15 +50,19 @@ export function openActionTerminal(cliPath: string, action: TerminalAction, loca
         '  *) exit 2 ;;',
         'esac',
         'result=$?',
-        'finish',
+        'finish "$result"',
         'trap - EXIT',
-        'if [ "$result" -ne 0 ]; then',
-        '  printf "\\nAdGuard VPN error. Press Enter to close this window..."',
-        '  read -r _',
-        'fi',
-        'exit "$result"',
+        ...(presentation === 'retry' ? [
+            'if [ "$result" -ne 0 ]; then',
+            '  printf "\\nAdGuard VPN error. Press Enter to close this window..."',
+            '  read -r _',
+            'fi',
+        ] : []),
+        // Ptyxis keeps failed commands open. The extension reads the result from the marker.
+        'exit 0',
     ].join('\n');
-    const prefix = terminal.endsWith('/xterm') ? ['-e'] : ['--'];
+    const prefix = terminal.endsWith('/ptyxis') ? ['--standalone', '--title=AdGuard VPN', '--']
+        : terminal.endsWith('/xterm') ? ['-e'] : ['--'];
     let launcher: Gio.Subprocess;
     try {
         launcher = Gio.Subprocess.new([terminal, ...prefix, 'bash', '-c', script, 'adguardvpn',
@@ -66,14 +77,22 @@ export function openActionTerminal(cliPath: string, action: TerminalAction, loca
     return waitForTerminalAction(launcher, directory, pending).finally(() => { terminalActionRunning = false; });
 }
 
-function waitForTerminalAction(launcher: Gio.Subprocess, directory: string, pending: string): Promise<void> {
+function waitForTerminalAction(launcher: Gio.Subprocess, directory: string, pending: string): Promise<boolean> {
     const marker = Gio.File.new_for_path(directory);
+    const failed = `${directory}/failed`;
+    const failureMarker = Gio.File.new_for_path(failed);
     const deadline = GLib.get_monotonic_time() + STARTUP_TIMEOUT_SECONDS * 1_000_000;
     let checkedStartup = false;
     return new Promise((resolve, reject) => {
         const check = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+            if (failureMarker.query_exists(null)) {
+                GLib.rmdir(failed);
+                GLib.rmdir(directory);
+                resolve(false);
+                return GLib.SOURCE_REMOVE;
+            }
             if (!marker.query_exists(null)) {
-                resolve();
+                resolve(true);
                 return GLib.SOURCE_REMOVE;
             }
             if (!checkedStartup && GLib.get_monotonic_time() >= deadline) {
