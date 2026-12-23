@@ -13,10 +13,10 @@ The extension now uses the CLI directly for all VPN commands.
 | Locations | Strip terminal control sequences, parse multi-space/tab columns, deduplicate by country code and city, accept decimal points/commas and optional `ms`. Keep missing latency as null. |
 | Navigation | Preserve country order. Sort measured cities by ascending latency, then name; put unmeasured cities last. Back remains outside the scrolling area. Reset scroll on navigation and reopening. |
 | Connection | Use the saved location for the toggle; disconnect before switching. Selecting the current city does not reconnect. Global fastest uses `connect -f`; country fastest refreshes latency and requires a measured city. |
-| Status | Poll every eight seconds. Parse explicit connected/disconnected output. `FASTEST` confirms a connection without inventing a city. Unknown status retains the last confirmed check/indicator state. |
+| Status | Poll every eight seconds. Parse explicit connected/disconnected output. `FASTEST` confirms a connection without inventing a city. Unknown status retains the last confirmed indicator state. Discard replies and errors from status checks that began before a newer connection action, and refresh after that action. |
 | Grace periods | For 30 seconds after an accepted connection show `Connecting…` and suppress repeated toggle clicks. Unknown status shows `Checking VPN…` for 12 seconds, then `Status unavailable`. |
-| Failures | On a connection command failure, retry in an available terminal, pass the location as a positional argument, and notify the user. A failed disconnect prevents a subsequent connect. |
-| Concurrency | Suppress duplicate connection, status, listing and country-fastest operations. Discard a status result while an action or latency lookup is in progress. |
+| Failures | Show the CLI error and offer **Retry in Terminal**. Launch the terminal only when the user selects that action, with the location passed as a positional argument. A failed disconnect prevents a subsequent connect. |
+| Concurrency | Suppress duplicate connection, status and country-fastest operations. Server list refresh and country-fastest lookup share any in-flight list request. Discard status results during a latency lookup. |
 | Processes | Capture stdout/stderr, enforce per-command timeout, force exit on cancellation, release timeout and cancellation handlers on completion. |
 | Lifecycle | Disable removes the poll timer, cancels subprocesses and destroys the toggle and indicator. Completion after disable must not update the UI. |
 

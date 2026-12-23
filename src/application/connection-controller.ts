@@ -8,9 +8,12 @@ import type {LocationSelection} from './location-selection.js';
 import type {VpnClient} from './vpn-client.js';
 
 export class ConnectionController {
+    private terminalRetry: {cliPath: string; action: TerminalAction; location: string} | null = null;
+
     constructor(private readonly client: VpnClient, private readonly state: ConnectionState,
         private readonly selection: LocationSelection, private readonly view: ToggleView,
-        private readonly refresh: () => Promise<void>) {}
+        private readonly refresh: () => Promise<void>,
+        private readonly setRetryAvailable: (available: boolean) => void) {}
 
     async toggle(): Promise<void> {
         const {client, state, view} = this;
@@ -28,7 +31,8 @@ export class ConnectionController {
             await this.connect({kind: 'location', location: this.selection.preferred.location});
             return;
         }
-        state.busy = true;
+        this.clearTerminalRetry();
+        state.beginAction();
         view.reactive = false;
         state.connectionRequestedAt = 0;
         view.subtitle = 'Disconnecting…';
@@ -43,17 +47,18 @@ export class ConnectionController {
         }
     }
 
-    async connect(request: ConnectionRequest): Promise<void> {
+    async connect(request: ConnectionRequest): Promise<boolean> {
         const {client, state, view, selection} = this;
         const {cliPath} = client;
         if (state.busy || state.findingFastest || client.cancelled || !cliPath)
-            return;
+            return false;
+        this.clearTerminalRetry();
         if (request.kind === 'location' && state.connected &&
             state.currentLocation.toLowerCase() === request.location.toLowerCase()) {
             selection.remember(request.location, request.iso);
-            return;
+            return false;
         }
-        state.busy = true;
+        state.beginAction();
         view.reactive = false;
         view.subtitle = 'Connecting…';
         let needsDisconnect = state.connected;
@@ -86,18 +91,34 @@ export class ConnectionController {
         } finally {
             this.finishAction();
         }
+        return true;
+    }
+
+    retryInTerminal(): void {
+        const retry = this.terminalRetry;
+        if (!retry)
+            return;
+        try {
+            openActionTerminal(retry.cliPath, retry.action, retry.location);
+        } catch (error) {
+            Main.notify('AdGuard VPN', `Could not open a terminal: ${errorMessage(error)}`);
+            return;
+        }
+        this.clearTerminalRetry();
+    }
+
+    clearTerminalRetry(): void {
+        this.terminalRetry = null;
+        this.setRetryAvailable(false);
     }
 
     private reportFailure(cliPath: string, error: unknown, action: TerminalAction, location = ''): void {
         if (this.client.cancelled)
             return;
-        const opened = openActionTerminal(cliPath, action, location);
-        const disconnecting = action === 'disconnect';
-        Main.notify('AdGuard VPN', opened
-            ? disconnecting
-                ? 'Terminal opened: an administrator password or additional diagnostics may be required.'
-                : 'Terminal opened: an administrator password may be required.'
-            : `${disconnecting ? 'Command failed' : 'Could not connect'}: ${errorMessage(error)}`);
+        this.terminalRetry = {cliPath, action, location};
+        this.setRetryAvailable(true);
+        const summary = action === 'disconnect' ? 'Could not disconnect' : 'Could not connect';
+        Main.notify('AdGuard VPN', `${summary}: ${errorMessage(error)}\nSelect Retry in Terminal from the server menu.`);
     }
 
     private finishAction(): void {

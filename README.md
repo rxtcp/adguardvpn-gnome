@@ -45,8 +45,9 @@ See [extension/README.md](extension/README.md) for UI details and troubleshootin
 For removal, follow [Uninstallation](#uninstallation) below.
 
 The extension uses your desktop user's existing AdGuard VPN profile, including
-its site exclusions. For TUN operations that need administrator approval, the
-extension can retry the CLI command in a terminal.
+its site exclusions. If a connection command fails, the extension shows the CLI
+error. Select **Retry in Terminal** in the server menu to run the command
+interactively and answer any administrator prompt for TUN.
 
 ## Upgrading from an older checkout
 
