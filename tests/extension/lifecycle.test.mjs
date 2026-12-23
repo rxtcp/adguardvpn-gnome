@@ -63,26 +63,12 @@ test('listing error without output uses default diagnostic', async () => {
     assert.match(app.warnings[0], /Could not load server list/);
 });
 
-test('protected global fastest translates arguments and waits for a confirmed city', async () => {
-    const app = await start({files: ['/usr/local/bin/adguardvpn-gnome-ctl']});
+test('global fastest waits for a reported city before saving it', async () => {
+    const app = await start();
     app.commands.push({output: 'Connection requested'}, {output: 'VPN active, but status unavailable'});
     await app.press('⚡ Connect to fastest server');
-    assert.deepEqual(Array.from(app.calls[2].argv.slice(1)), ['connect', '--fastest']);
+    assert.deepEqual(Array.from(app.calls[2].argv.slice(1)), ['connect', '-f']);
     assert.equal(app.saved, undefined); assert.equal(app.toggle.subtitle, 'Connecting…');
-});
-
-test('protected city selection preserves the previous default until that city is confirmed', async () => {
-    const previous = '{"location":"Miami","iso":"US"}';
-    const app = await start({saved: previous, files: ['/usr/local/bin/adguardvpn-gnome-ctl']});
-    app.commands.push({output: 'US  United States  New York  5 ms'});
-    await app.press('Refresh server list'); await app.press('🇺🇸 United States');
-    app.commands.push({output: 'Connection requested'}, {output: 'VPN active, but status unavailable'});
-    await app.press('New York — 5 ms');
-    assert.equal(app.saved, previous);
-    assert.ok(app.actors.some(actor => actor.text === 'Default: US -> MIAMI'));
-    app.commands.push({output: 'Connected to New York in TUN mode'}); await app.refresh();
-    assert.deepEqual(JSON.parse(app.saved), {location: 'New York', iso: 'US'});
-    assert.ok(app.actors.some(actor => actor.text === 'Default: US -> NEW YORK'));
 });
 
 for (const fastest of [false, true]) test(`switch fallback tracks whether disconnection succeeded, fastest=${fastest}`, async () => {
@@ -104,7 +90,7 @@ for (const fastest of [false, true]) test(`switch fallback tracks whether discon
     }
 });
 
-test('direct disconnect with no terminal reports default command failure', async () => {
+test('disconnect with no terminal reports default command failure', async () => {
     const app = await start(); app.commands.push({output: 'Connected to Miami'}); await app.refresh();
     app.commands.push({success: false}); await app.click();
     assert.equal(app.notifications[0][1], 'Command failed: Command failed');

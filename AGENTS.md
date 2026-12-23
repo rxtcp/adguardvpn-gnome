@@ -6,10 +6,9 @@ and applicable higher-priority instructions; preserve unrelated working changes.
 
 ## Read before editing
 
-- [README.md](README.md): user installation, optional helper and uninstallation.
+- [README.md](README.md): installation, upgrades and uninstallation.
 - [docs/development.md](docs/development.md): architecture, tests and desktop checks.
 - [docs/behavior-contract.md](docs/behavior-contract.md): behavior to preserve during refactoring.
-- [docs/privileged-helper.md](docs/privileged-helper.md): read before changing the helper, Polkit or privileged scripts.
 
 Inspect the relevant implementation and tests before editing. Work from the
 current target branch; check whether an earlier PR was merged before reusing
@@ -50,8 +49,6 @@ fixtures synthetic and independent of an installed VPN or desktop session.
   in `src/application/`, and widgets and navigation in `src/ui/`.
 - Keep `src/extension.ts` focused on enable/disable and panel integration.
   Clean up timers, cancellation handlers and UI resources during shutdown.
-- Keep the privileged controller in Python and self-contained unless the task
-  explicitly requires redesigning its installation and trust boundary.
 - Use `.js` suffixes for relative runtime imports in TypeScript and `import type`
   for types. Preserve GJS `gi://` and `resource:///` imports. Node.js and npm
   packages are build/test tools, not extension runtime dependencies.
@@ -61,16 +58,12 @@ fixtures synthetic and independent of an installed VPN or desktop session.
 
 ## Privileged operations and user data
 
-- Server browsing and latency measurement use the unprivileged CLI. Only the
-  existing connection/disconnection/status allowlist reaches the helper.
-- Preserve fixed executable paths, the controlled environment, validated
-  argument arrays, root ownership and ancestor permission checks. Never turn
-  user input into shell source or run a user-writable CLI/script as root.
-- Preserve signature verification, the separate private root profile, atomic
-  selection writes and serialized mutations. Keep Polkit scoped to the intended
-  active local user; do not add broad sudoers or generic systemd permissions.
-- Preserve current-invocation journal status checks and the systemd disconnect
-  fallback. Starting a process alone does not confirm an established VPN.
+- Use the desktop user's AdGuard VPN CLI for status, server listing and connection
+  commands. Let the CLI request administrator approval through the terminal.
+- Pass arguments as separate values. Never turn user input into shell source
+  or arrange passwordless root execution of the desktop user's CLI.
+- Keep connection changes serialized and confirm the visible connection state
+  with the CLI status command.
 - Use mocks and temporary directories for routine verification. Running real
   install/uninstall/login commands, requesting root privileges or changing host
   VPN, routing, DNS, Polkit or systemd state requires an explicit request for
@@ -82,12 +75,7 @@ fixtures synthetic and independent of an installed VPN or desktop session.
 ## Verification commands
 
 For a fresh checkout, use Node.js 22.18 or newer and install the development
-dependencies. Use an isolated Python environment as needed by the host:
-
-```bash
-npm ci
-python3 -m pip install -r requirements-dev.txt
-```
+dependencies with `npm ci`. The archive tests use Python's standard library.
 
 For a focused extension test during development:
 
@@ -103,16 +91,14 @@ and Python archive checks both rebuild `dist/`.
 ```bash
 npm run typecheck
 npm run test:coverage
-PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run -m unittest discover -s tests -v
-python3 -m coverage report
-for script in scripts/*.sh helper/client.sh; do
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+for script in scripts/*.sh; do
     bash -n "$script" || exit 1
 done
-python3 -c 'import xml.etree.ElementTree as ET; ET.parse("helper/org.gnome.adguardvpn.control.policy")'
 ```
 
-Maintain 100% line, branch and function coverage of the compiled extension and
-100% statement and branch coverage of `helper/control.py`, as enforced by CI.
+Maintain 100% line, branch and function coverage of the compiled extension,
+as enforced by CI.
 Do not lower thresholds, hide executable code from coverage or replace failing
 assertions with skips to make a change pass. For documentation-only changes,
 validate links, referenced paths, command syntax and `git diff --check`; new
@@ -124,11 +110,11 @@ runtime tests are not required.
   English unless the task requests localization. Reply in the user's language.
 - Changes to installation, privileges, service behavior or stored data must
   update the end-to-end installation and removal instructions in the main
-  README, including retained data and optional cleanup. Keep the detailed
-  helper and development documentation consistent with the scripts.
+  README, including retained data and optional cleanup. Keep the
+  development documentation consistent with the scripts.
 - Use a task branch and a focused PR for repository changes. Do not merge PRs,
   publish releases or rewrite published history without a request to do so.
 - Describe the resulting behavior, validation performed and material remaining
   limitations. Report failed or unavailable checks honestly. Mocked tests do
-  not establish live GNOME, Polkit, TUN, routing or DNS compatibility; distinguish
+  not establish live GNOME, TUN, routing or DNS compatibility; distinguish
   automated results from an actual desktop smoke test.

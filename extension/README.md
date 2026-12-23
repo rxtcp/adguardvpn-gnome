@@ -6,12 +6,9 @@ Local GNOME Shell extension for Fedora Workstation.
 
 - **AdGuard VPN** toggle in GNOME Quick Settings.
 - Custom globe icon for the toggle, server menu header, and top panel. The corporate OpenVPN icon is not changed.
-- Status updates every eight seconds via `adguardvpn-cli status`, or the optional protected controller if installed.
-- While a protected connection is starting, display `Connecting…` instead of an
-  ambiguous `Status unknown`. If the service cannot provide a trustworthy
-  status after the startup grace period, show `Status unavailable` rather than
-  falsely claiming that the VPN is connected. The saved default is updated
-  only when the protected service confirms the connected location.
+- Status updates every eight seconds via the desktop user's `adguardvpn-cli status`.
+- The toggle shows `Connecting…` while a connection starts and `Status unavailable`
+  if the CLI cannot confirm the status after the startup grace period.
 - Compact server labels without unnecessary prefixes or terminal escape codes.
 - Country code and city on the toggle, such as `US -> MIAMI`. The server menu header shows `Default: US -> MIAMI`.
 - The last connected location and country code are saved across GNOME sessions. Older preferences containing only a city name are supported.
@@ -23,13 +20,11 @@ Local GNOME Shell extension for Fedora Workstation.
 - The **⚡ Connect to fastest server** action uses AdGuard VPN CLI's built-in `connect -f` option to select the fastest location globally.
 - City lists show available ping measurements in milliseconds and sort measured cities from lowest to highest latency. Locations without ping data appear at the end. Country-specific fastest selection reports an error if no valid ping values are available.
 - Both country and city lists support mouse-wheel and touchpad scrolling. The scroll area adapts to screen height and resets to the top when navigating or reopening the menu.
-- Connect and disconnect using the normal CLI or the optional protected systemd/Polkit controller.
-- In direct CLI mode, if the CLI needs a password or reports an error, a terminal opens. In protected mode, errors are shown as GNOME notifications.
 - A system panel indicator is displayed while the VPN is connected.
 
-The extension itself does not modify NetworkManager, sudoers, or Polkit settings. The optional helper has a separately reviewed, privileged installer.
-
-**Why sudo may still request a password:** The normal AdGuard VPN CLI uses `sudo` for privileged TUN operations. The project now includes an *experimental*, opt-in protected helper; see `../docs/privileged-helper.md`. Never configure `NOPASSWD: ALL`.
+If a connection command fails in the background, the extension can retry it in
+Ptyxis or another supported terminal. The CLI can then request the administrator
+password for TUN operations and show its diagnostics.
 
 ## Installation
 
@@ -73,7 +68,7 @@ adguardvpn-cli status
 
 If permissions are an issue, run `adguardvpn-cli connect` manually in a terminal once and follow AdGuard's prompts. The extension deliberately does not configure unrestricted root access.
 
-The extension was tested manually on one Fedora GNOME desktop, including the
-protected connection toggle. Wider compatibility has not been verified.
+The extension was tested manually on one Fedora GNOME desktop. Wider
+compatibility has not been verified.
 Publishing to extensions.gnome.org is a **separate** review and submission
 process; merely making a GitHub repository public does not submit it there.
