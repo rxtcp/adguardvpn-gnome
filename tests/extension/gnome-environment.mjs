@@ -33,7 +33,7 @@ export async function createEnvironment(options = {}) {
     class Menu extends Actor {
         constructor() { super(); this.box = new Actor(); this.actions = []; }
         addMenuItem(item) { this.box.add_child(item); }
-        addAction(text, callback) { const action = {text, callback}; this.actions.push(action); return action; }
+        addAction(text, callback) { const action = new Actor({text, callback}); this.actions.push(action); return action; }
         close() { this.open = false; }
     }
     class Toggle extends Actor { constructor(properties) { super(properties); this.menu = new Menu(); } }
@@ -152,7 +152,7 @@ export async function createEnvironment(options = {}) {
         async refresh() { await this.toggle.refresh(); await settle(); },
         async press(text) {
             const actions = actors.flatMap(actor => actor.actions ?? []);
-            const action = actions.find(action => action.text === text);
+            const action = actions.find(action => action.visible && action.text === text);
             if (action) action.callback();
             else {
                 const button = actors.find(actor => !actor.destroyed && actor.handlers.has('clicked') &&

@@ -7,10 +7,10 @@
 | `src/extension.ts` | GNOME enable/disable and panel integration. |
 | `src/domain/` | Typed values, CLI output parsing, location grouping/sorting and preference validation. No GNOME imports. |
 | `src/platform/` | Executable discovery, GLib preference files, bounded/cancellable Gio subprocesses and terminal fallback. |
-| `src/application/connection-controller.ts` | Connect, disconnect, and switch sequencing with terminal fallback. |
+| `src/application/connection-controller.ts` | Connect, disconnect, switch sequencing, and explicit terminal retry. |
 | `src/application/status-monitor.ts` | Eight-second polling, confirmed connection state and startup/status grace periods. |
 | `src/application/location-selection.ts` | Saved default, country resolution and display labels. |
-| `src/application/server-catalog.ts` | Server listing and country-specific latency selection. |
+| `src/application/server-catalog.ts` | Shared server listing and country-specific latency selection. |
 | `src/ui/` | GNOME toggle/indicator, menu header, navigation and scrollable server buttons. |
 | `extension/` | Metadata, documentation and icon copied into the build. |
 
@@ -62,8 +62,9 @@ fastest, disconnect, then disable/re-enable the extension. Verify saved defaults
 after a new login and inspect the Shell journal for errors.
 
 On Fedora, also exercise a TUN connection that prompts for administrator
-approval. Verify that the CLI opens in the terminal and the toggle picks up the
-confirmed status afterward.
+approval. Verify that the notification reports the CLI error. Use the keyboard
+to select **Retry in Terminal** and check that the toggle picks up the confirmed
+status after the CLI connects.
 
 Automated tests do not establish GNOME ABI compatibility, real CLI output on every
 release, or live network/tunnel behavior.

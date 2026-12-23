@@ -13,6 +13,7 @@ export class AdGuardToggle extends QuickMenuToggle {
     static { GObject.registerClass(this); }
     private readonly client = new VpnClient();
     private readonly state = new ConnectionState();
+    private readonly controller: ConnectionController;
     private readonly monitor: StatusMonitor;
 
     constructor(onConnectedChanged: (connected: boolean) => void, planetIcon: Gio.Icon) {
@@ -23,7 +24,8 @@ export class AdGuardToggle extends QuickMenuToggle {
                 this.subtitle = display;
         });
         this.monitor = new StatusMonitor(this.client, this.state, selection, this, onConnectedChanged);
-        const controller = new ConnectionController(this.client, this.state, selection, this, () => this.refresh());
+        const controller = this.controller = new ConnectionController(this.client, this.state, selection, this,
+            () => this.refresh(), available => serverMenu.setRetryAvailable(available));
         const catalog = new ServerCatalog(this.client, this.state, this, locations => serverMenu.render(locations),
             controller, () => this.refresh());
         const serverMenu = new ServerMenu(this.menu, planetIcon, selection, {
@@ -31,6 +33,7 @@ export class AdGuardToggle extends QuickMenuToggle {
             connectFastest: () => { void controller.connect({kind: 'fastest'}); },
             connectFastestInCountry: iso => { void catalog.connectFastestInCountry(iso); },
             refresh: () => { void catalog.load(); },
+            retryInTerminal: () => controller.retryInTerminal(),
         });
         // Normalize saved preferences only after the header can receive updates.
         serverMenu.render([]);
@@ -44,5 +47,6 @@ export class AdGuardToggle extends QuickMenuToggle {
     shutdown(): void {
         this.monitor.stop();
         this.client.cancel();
+        this.controller.clearTerminalRetry();
     }
 }

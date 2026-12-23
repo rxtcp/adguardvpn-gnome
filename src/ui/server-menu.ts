@@ -14,11 +14,13 @@ interface ServerMenuActions {
     connectFastest(): void;
     connectFastestInCountry(iso: string): void;
     refresh(): void;
+    retryInTerminal(): void;
 }
 
 export class ServerMenu {
     private readonly defaultLabel: St.Label;
     private readonly title = new PopupMenu.PopupSeparatorMenuItem('Available servers');
+    private readonly terminalRetryItem: PopupMenu.PopupBaseMenuItem;
     private readonly backButton: St.Button;
     private readonly list = new St.BoxLayout({vertical: true});
     private readonly scroll = new St.ScrollView({style_class: 'vfade', overlay_scrollbars: true});
@@ -32,6 +34,8 @@ export class ServerMenu {
         menu.addMenuItem(section);
         section.addAction('⚡ Connect to fastest server', () => actions.connectFastest());
         section.addAction('Refresh server list', () => actions.refresh());
+        this.terminalRetryItem = section.addAction('Retry in Terminal', () => actions.retryInTerminal());
+        this.terminalRetryItem.hide();
         menu.addMenuItem(this.title);
         this.backButton = createServerButton('← Back to countries', () => this.showCountries());
         this.backButton.hide();
@@ -47,6 +51,10 @@ export class ServerMenu {
                 this.showCountries();
             return undefined;
         });
+    }
+
+    setRetryAvailable(available: boolean): void {
+        this.terminalRetryItem.visible = available;
     }
 
     setDefault(display: string): void {

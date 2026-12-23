@@ -24,7 +24,7 @@ test('initial state, polling interval and complete shutdown', async () => {
 
 test('server menu exposes the connection and refresh actions', async () => {
     const app = await start();
-    const labels = app.actors.flatMap(actor => (actor.actions ?? []).map(action => action.text));
+    const labels = app.actors.flatMap(actor => (actor.actions ?? []).filter(action => action.visible).map(action => action.text));
     assert.deepEqual(labels, ['⚡ Connect to fastest server', 'Refresh server list']);
     app.stop();
 });
@@ -143,17 +143,86 @@ test('country fastest without measurements notifies without connecting', async (
     assert.equal(app.calls.filter(call => call.argv.includes('connect')).length, 0);
 });
 
-test('failed connection and disconnect fall back to the Fedora terminal', async () => {
+const terminalRetryLabel = 'Retry in Terminal';
+const retryMenuAction = app => app.actors.flatMap(actor => actor.actions ?? [])
+    .find(action => action.text === terminalRetryLabel);
+
+test('connection errors wait for an explicit retry before opening the Fedora terminal', async () => {
     const app = await start({programs: {'adguardvpn-cli': '/bin/adguardvpn-cli', ptyxis: '/bin/ptyxis'}});
-    app.commands.push({success: false, output: 'denied'}); await app.click();
-    assert.match(app.notifications[0][1], /Terminal opened/);
-    app.commands.push({output: 'Connected to Miami'}); await app.refresh();
-    app.commands.push({success: false, output: 'denied'}); await app.click();
-    assert.match(app.notifications[1][1], /Terminal opened/);
-    const terminals = app.calls.filter(call => call.flags === 0);
-    assert.deepEqual(plain(terminals.map(call => [call.argv[0], call.argv.at(-2)])), [
-        ['/bin/ptyxis', 'connect'], ['/bin/ptyxis', 'disconnect'],
+    const terminals = () => app.calls.filter(call => call.flags === 0);
+    assert.equal(retryMenuAction(app)?.visible ?? false, false);
+    app.commands.push({success: false, output: 'Network offline'});
+    await app.click();
+    assert.equal(terminals().length, 0);
+    assert.match(app.notifications[0][1], /Network offline/);
+    assert.equal(retryMenuAction(app).visible, true);
+    await app.press(terminalRetryLabel);
+    retryMenuAction(app).callback();
+    assert.equal(retryMenuAction(app).visible, false);
+    assert.equal(app.toggle.checked, false);
+    assert.deepEqual(plain(terminals().map(call => [call.argv[0], call.argv.at(-2), call.argv.at(-1)])), [
+        ['/bin/ptyxis', 'connect', 'US'],
     ]);
+
+    app.commands.push({output: 'Connected to Miami'});
+    await app.refresh();
+    assert.equal(app.toggle.checked, true);
+    assert.equal(app.toggle.subtitle, 'US -> MIAMI');
+    app.commands.push({success: false, output: 'Access denied'});
+    await app.click();
+    assert.equal(terminals().length, 1);
+    assert.match(app.notifications[1][1], /Access denied/);
+    await app.press(terminalRetryLabel);
+    assert.equal(terminals().length, 2);
+    assert.equal(terminals()[1].argv.at(-2), 'disconnect');
+    app.stop();
+});
+
+test('standalone global fastest retries the CLI fastest command', async () => {
+    const app = await start({programs: {'adguardvpn-cli': '/cli', ptyxis: '/ptyxis'}});
+    app.commands.push({success: false, output: 'Access denied'});
+    await app.press('⚡ Connect to fastest server');
+    assert.equal(app.calls.filter(call => call.flags === 0).length, 0);
+    await app.press(terminalRetryLabel);
+    assert.deepEqual(plain(app.calls.at(-1).argv.slice(-3)), ['/cli', 'fastest', '']);
+    app.stop();
+});
+
+test('a terminal that fails to start leaves the retry action available', async () => {
+    const app = await start({programs: {'adguardvpn-cli': '/cli', ptyxis: '/ptyxis'}});
+    app.commands.push({success: false, output: 'Access denied'});
+    await app.click();
+    const count = app.calls.length;
+    app.commands.push({spawnError: 'Ptyxis could not start'});
+    await app.press(terminalRetryLabel);
+    assert.match(app.notifications.at(-1)[1], /Could not open a terminal.*Ptyxis could not start/);
+    assert.equal(retryMenuAction(app).visible, true);
+    assert.equal(app.calls.length, count + 1);
+    await app.press(terminalRetryLabel);
+    assert.equal(retryMenuAction(app).visible, false);
+    app.stop();
+});
+
+test('a new operation and shutdown remove the previous terminal retry', async () => {
+    const app = await start({programs: {'adguardvpn-cli': '/cli', ptyxis: '/ptyxis'}});
+    app.commands.push({success: false, output: 'First failure'});
+    await app.click();
+    const item = retryMenuAction(app);
+    assert.equal(item.visible, true);
+    app.commands.push({deferred: true, success: false, output: 'New failure'});
+    await app.press('⚡ Connect to fastest server');
+    assert.equal(item.visible, false);
+    const action = app.processes.at(-1);
+    item.callback();
+    assert.ok(app.calls.every(call => call.flags !== 0));
+    action.complete();
+    await app.settle();
+    assert.equal(item.visible, true);
+    assert.match(app.notifications.at(-1)[1], /New failure/);
+    app.stop();
+    assert.equal(item.visible, false);
+    item.callback();
+    assert.ok(app.calls.every(call => call.flags !== 0));
 });
 
 test('a failed disconnect during switching never starts another connection', async () => {
@@ -209,4 +278,64 @@ test('status exception is shown unless a connection is still starting', async ()
     assert.equal(app.toggle.subtitle, 'Status check failed: unavailable');
     await app.click(); app.commands.push({spawnError: 'unavailable'}); await app.refresh();
     assert.equal(app.toggle.subtitle, 'Connecting…');
+});
+
+test('late status after switching servers cannot restore the old location', async () => {
+    const app = await start();
+    app.commands.push({output: 'Connected to Miami'});
+    await app.refresh();
+    app.commands.push({deferred: true, output: 'Connected to Miami'});
+    const pending = app.refresh(), oldStatus = app.processes.at(-1);
+    await app.press('🇺🇸 United States');
+    app.commands.push({output: 'Disconnected'}, {output: 'OK'}, {deferred: true, output: 'Connected to New York'});
+    await app.press('New York — 10 ms');
+    const count = app.calls.length;
+    await app.refresh();
+    assert.equal(app.calls.length, count);
+
+    oldStatus.complete();
+    await pending;
+    assert.deepEqual(JSON.parse(app.saved), {location: 'New York', iso: 'US'});
+    assert.equal(app.toggle.subtitle, 'Connecting…');
+    assert.equal(app.calls.length, count + 1);
+    assert.equal(app.calls.at(-1).argv[1], 'status');
+    app.processes.at(-1).complete();
+    await app.settle();
+    assert.equal(app.toggle.subtitle, 'US -> NEW YORK');
+    assert.equal(app.indicator.children[0].visible, true);
+    app.stop();
+});
+
+test('late connected status after disconnect cannot restore the connection', async () => {
+    const app = await start();
+    app.commands.push({output: 'Connected to Miami'});
+    await app.refresh();
+    app.commands.push({deferred: true, output: 'Connected to Berlin'});
+    const pending = app.refresh(), oldStatus = app.processes.at(-1);
+    app.commands.push({output: 'OK'}, {output: 'Disconnected'});
+    await app.click();
+    oldStatus.complete();
+    await pending;
+    assert.equal(app.toggle.checked, false);
+    assert.equal(app.indicator.children[0].visible, false);
+    assert.deepEqual(JSON.parse(app.saved), {location: 'Miami', iso: 'US'});
+    app.stop();
+});
+
+test('late status error during connect does not replace the action caption', async () => {
+    const app = await start();
+    app.commands.push({deferred: true, finishError: 'Old status failed'});
+    const pending = app.refresh(), oldStatus = app.processes.at(-1);
+    app.commands.push({deferred: true, output: 'OK'}, {output: 'Connected to Miami'});
+    await app.click();
+    const connect = app.processes.at(-1), count = app.calls.length;
+    oldStatus.complete();
+    await pending;
+    assert.equal(app.toggle.subtitle, 'Connecting…');
+    assert.equal(app.calls.length, count);
+    connect.complete();
+    await app.settle();
+    assert.equal(app.toggle.subtitle, 'US -> MIAMI');
+    assert.equal(app.calls.length, count + 1);
+    app.stop();
 });

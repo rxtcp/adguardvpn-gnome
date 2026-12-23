@@ -1,14 +1,13 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {errorMessage} from '../domain/cli-output.js';
 
 export type TerminalAction = 'connect' | 'switch' | 'fastest' | 'switch-fastest' | 'disconnect';
 
-export function openActionTerminal(cliPath: string, action: TerminalAction, location = ''): boolean {
+export function openActionTerminal(cliPath: string, action: TerminalAction, location = ''): void {
     const terminal = ['ptyxis', 'kgx', 'gnome-terminal', 'konsole', 'xterm']
         .map(name => GLib.find_program_in_path(name)).find(path => path !== null);
     if (!terminal)
-        return false;
+        throw new Error('No supported terminal found');
     // User-provided values are positional arguments, never shell source.
     const script = [
         'case "$2" in',
@@ -26,12 +25,6 @@ export function openActionTerminal(cliPath: string, action: TerminalAction, loca
         'fi',
     ].join('\n');
     const prefix = terminal.endsWith('/xterm') ? ['-e'] : ['--'];
-    try {
-        Gio.Subprocess.new([terminal, ...prefix, 'bash', '-c', script, 'adguardvpn', cliPath, action, location],
-            Gio.SubprocessFlags.NONE);
-        return true;
-    } catch (error) {
-        console.error(`AdGuard VPN: cannot open terminal: ${errorMessage(error)}`);
-        return false;
-    }
+    Gio.Subprocess.new([terminal, ...prefix, 'bash', '-c', script, 'adguardvpn', cliPath, action, location],
+        Gio.SubprocessFlags.NONE);
 }
