@@ -1,7 +1,7 @@
 {
   "name": "adguardvpn-gnome",
   "version": "1.0.0",
-  "description": "Unofficial GNOME Shell Quick Settings integration for the official AdGuard VPN CLI, with an optional passwordless systemd/Polkit controller for Fedora Workstation.",
+  "description": "Unofficial GNOME Shell Quick Settings integration for AdGuard VPN CLI on Fedora Workstation.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rxtcp/adguardvpn-gnome.git"

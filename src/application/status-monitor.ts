@@ -36,15 +36,15 @@ export class StatusMonitor {
         const {client, state, view, selection} = this;
         if (state.busy || this.checking || state.findingFastest || client.cancelled)
             return;
-        if (!client.available) {
-            view.subtitle = 'AdGuard VPN controller not found';
+        if (!client.cliPath) {
+            view.subtitle = 'AdGuard VPN CLI not found';
             view.checked = false;
             this.onConnectedChanged(false);
             return;
         }
         this.checking = true;
         try {
-            const result = await client.runAction(['status'], 6);
+            const result = await client.run(['status'], 6);
             if (client.cancelled || state.busy || state.findingFastest)
                 return;
             const status = parseStatus(result.output);

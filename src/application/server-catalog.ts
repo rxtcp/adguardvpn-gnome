@@ -18,7 +18,7 @@ export class ServerCatalog {
             return;
         this.loading = true;
         try {
-            const result = await this.client.listLocations(20);
+            const result = await this.client.run(['list-locations'], 20);
             if (!result.success)
                 throw new Error(result.output || 'Could not load server list');
             if (!this.client.cancelled)
@@ -39,7 +39,7 @@ export class ServerCatalog {
         this.view.subtitle = `Checking ping: ${iso}…`;
         let fastest: ServerLocation | null = null;
         try {
-            const result = await client.listLocations(25);
+            const result = await client.run(['list-locations'], 25);
             if (!result.success)
                 throw new Error(result.output || 'Could not refresh server latency');
             const locations = parseLocations(result.output);

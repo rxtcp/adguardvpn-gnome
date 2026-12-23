@@ -69,8 +69,8 @@ test('unknown status grace retains confirmed indicator and then reports unavaila
     assert.equal(app.indicator.children[0].visible, true);
 });
 
-test('protected connection waits for status confirmation and suppresses repeated startup clicks', async () => {
-    const app = await start({files: ['/usr/local/bin/adguardvpn-gnome-ctl']});
+test('connection waits for status confirmation and suppresses repeated startup clicks', async () => {
+    const app = await start();
     app.commands.push({output: 'Connection requested'}, {output: 'Disconnected'});
     await app.click();
     assert.equal(app.saved, undefined);
@@ -78,8 +78,18 @@ test('protected connection waits for status confirmation and suppresses repeated
     const count = app.calls.length; await app.click(); assert.equal(app.calls.length, count);
     app.commands.push({output: 'Connected to Miami in TUN mode'}); await app.refresh();
     assert.deepEqual(JSON.parse(app.saved), {location: 'Miami', iso: 'US'});
-    assert.deepEqual(plain(app.calls[2].argv), ['/usr/local/bin/adguardvpn-gnome-ctl', 'connect', '--location', 'US']);
-    assert.equal(app.calls[1].argv[0], '/bin/adguardvpn-cli');
+});
+
+test('VPN controls use the user CLI even if a previous helper is installed', async () => {
+    const app = await start({files: ['/usr/local/bin/adguardvpn-gnome-ctl']});
+    app.commands.push({output: 'OK'}, {output: 'Connected to Miami'});
+    await app.click();
+    app.commands.push({output: 'OK'}, {output: 'Disconnected'});
+    await app.click();
+    assert.deepEqual(plain(app.calls.map(call => call.argv)), [
+        ['status'], ['list-locations'], ['connect', '-l', 'US'], ['status'], ['disconnect'], ['status'],
+    ].map(args => ['/bin/adguardvpn-cli', ...args]));
+    app.stop();
 });
 
 test('startup grace expires exactly at thirty seconds', async () => {
@@ -133,22 +143,18 @@ test('country fastest without measurements notifies without connecting', async (
     assert.equal(app.calls.filter(call => call.argv.includes('connect')).length, 0);
 });
 
-for (const protectedMode of [false, true]) {
-    test(`failed connection and disconnect fallback, protected=${protectedMode}`, async () => {
-        const app = await start({files: protectedMode ? ['/usr/local/bin/adguardvpn-gnome-ctl'] : [],
-            programs: {'adguardvpn-cli': '/bin/adguardvpn-cli', kgx: '/bin/kgx'}});
-        app.commands.push({success: false, output: 'denied'}); await app.click();
-        assert.match(app.notifications[0][1], protectedMode ? /Protected service: denied/ : /Terminal opened/);
-        app.commands.push({output: 'Connected to Miami'}); await app.refresh();
-        app.commands.push({success: false, output: 'denied'}); await app.click();
-        assert.match(app.notifications[1][1], protectedMode ? /Protected service: denied/ : /Terminal opened/);
-        if (!protectedMode) {
-            const terminals = app.calls.filter(call => call.flags === 0);
-            assert.equal(terminals.length, 2);
-            assert.equal(terminals[1].argv.at(-2), 'disconnect');
-        }
-    });
-}
+test('failed connection and disconnect fall back to the Fedora terminal', async () => {
+    const app = await start({programs: {'adguardvpn-cli': '/bin/adguardvpn-cli', ptyxis: '/bin/ptyxis'}});
+    app.commands.push({success: false, output: 'denied'}); await app.click();
+    assert.match(app.notifications[0][1], /Terminal opened/);
+    app.commands.push({output: 'Connected to Miami'}); await app.refresh();
+    app.commands.push({success: false, output: 'denied'}); await app.click();
+    assert.match(app.notifications[1][1], /Terminal opened/);
+    const terminals = app.calls.filter(call => call.flags === 0);
+    assert.deepEqual(plain(terminals.map(call => [call.argv[0], call.argv.at(-2)])), [
+        ['/bin/ptyxis', 'connect'], ['/bin/ptyxis', 'disconnect'],
+    ]);
+});
 
 test('a failed disconnect during switching never starts another connection', async () => {
     const app = await start(); app.commands.push({output: 'Connected to Miami'}); await app.refresh();
@@ -164,10 +170,10 @@ test('FASTEST status confirms connection without saving a fabricated location', 
     assert.equal(app.saved, undefined);
 });
 
-test('missing controller shows a useful state and click notification', async () => {
+test('missing CLI shows a useful state and click notification', async () => {
     const app = await start({programs: {}});
-    assert.equal(app.toggle.subtitle, 'AdGuard VPN controller not found');
-    await app.click(); assert.match(app.notifications[0][1], /controller not found/);
+    assert.equal(app.toggle.subtitle, 'AdGuard VPN CLI not found');
+    await app.click(); assert.match(app.notifications[0][1], /CLI not found/);
     assert.equal(app.calls.length, 0);
 });
 
