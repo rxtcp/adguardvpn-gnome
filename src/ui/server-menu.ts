@@ -6,6 +6,7 @@ import type {QuickToggleMenu} from 'resource:///org/gnome/shell/ui/quickSettings
 import {countryFlag, groupLocations, sortCities} from '../domain/locations.js';
 import type {CountryGroup, ServerLocation} from '../domain/types.js';
 import type {LocationSelection} from '../application/location-selection.js';
+import {createVerticalBoxLayout} from './box-layout.js';
 import {createMenuHeader} from './menu-header.js';
 import {createServerButton} from './server-button.js';
 
@@ -23,7 +24,7 @@ export class ServerMenu {
     private readonly title = new PopupMenu.PopupSeparatorMenuItem('Available servers');
     private readonly terminalRetryItem: PopupMenu.PopupBaseMenuItem;
     private readonly backButton: St.Button;
-    private readonly list = new St.BoxLayout({vertical: true});
+    private readonly list = createVerticalBoxLayout();
     private readonly scroll = new St.ScrollView({style_class: 'vfade', overlay_scrollbars: true});
 
     constructor(private readonly menu: QuickToggleMenu, planetIcon: Gio.Icon,
