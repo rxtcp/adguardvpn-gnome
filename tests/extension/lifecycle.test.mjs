@@ -36,7 +36,13 @@ test('duplicate listing is suppressed, and cancellation ignores late list result
     await app.press('Refresh server list'); const count = app.calls.length;
     await app.press('Refresh server list'); assert.equal(app.calls.length, count);
     app.stop(); app.processes.at(-1).complete(); await app.settle();
-    assert.equal(app.warnings.length, 0); await app.press('Refresh server list'); assert.equal(app.calls.length, count);
+    assert.equal(app.warnings.length, 0);
+    const previousAction = app.actors.flatMap(actor => actor.actions ?? [])
+        .find(action => action.text === 'Refresh server list');
+    assert.equal(previousAction.destroyed, true);
+    previousAction.callback();
+    await app.settle();
+    assert.equal(app.calls.length, count);
 });
 
 test('country latency lookup excludes toggle, status and duplicate lookup until completion', async () => {

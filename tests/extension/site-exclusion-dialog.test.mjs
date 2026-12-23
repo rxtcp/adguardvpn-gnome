@@ -202,3 +202,30 @@ test('failure to open the modal releases it and starts no CLI commands', async (
     assert.equal(app.dialogs.length, 2);
     app.stop();
 });
+
+test('a terminal retry blocks VPN changes even after the terminal launcher returns', async () => {
+    const app = await start({programs: {'adguardvpn-cli': '/cli', ptyxis: '/ptyxis'}});
+    app.commands.push({output: 'Connected to Miami'});
+    await app.refresh();
+    app.commands.push({success: false, output: 'Password required'}, {output: 'Connected to Miami'});
+    await app.click();
+    await app.press('Retry in Terminal');
+    const dialog = await open(app);
+    dialog.initialKeyFocus.set_text('example.com');
+    button(dialog, 'Add').emit('clicked');
+    await app.settle();
+    assert.deepEqual(exclusionCalls(app), [['site-exclusions', 'mode']]);
+    assert.ok(textIn(dialog, 'Wait for the current VPN operation'));
+    assert.equal(app.startTerminalAction(), true);
+    app.advance(11);
+    await app.checkTerminalAction();
+    button(dialog, 'Add').emit('clicked');
+    await app.settle();
+    assert.deepEqual(exclusionCalls(app), [['site-exclusions', 'mode']]);
+    await app.finishTerminalAction();
+    app.commands.push({}, {output: savedList});
+    button(dialog, 'Add').emit('clicked');
+    await app.settle();
+    assert.deepEqual(exclusionCalls(app), [['site-exclusions', 'mode'], addArgs, showArgs]);
+    app.stop();
+});

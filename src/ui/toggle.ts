@@ -37,7 +37,7 @@ export class AdGuardToggle extends QuickMenuToggle {
             connectFastest: () => { void controller.connect({kind: 'fastest'}); },
             connectFastestInCountry: iso => { void catalog.connectFastestInCountry(iso); },
             refresh: () => { void catalog.load(); },
-            retryInTerminal: () => controller.retryInTerminal(),
+            retryInTerminal: () => { void controller.retryInTerminal(); },
             addSiteExclusion: () => this.openExclusionDialog(),
         });
         // Normalize saved preferences only after the header can receive updates.

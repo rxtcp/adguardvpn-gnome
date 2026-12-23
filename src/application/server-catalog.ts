@@ -1,3 +1,4 @@
+import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {errorMessage} from '../domain/cli-output.js';
 import {findLowestPing, parseLocations} from '../domain/locations.js';
@@ -27,7 +28,8 @@ export class ServerCatalog {
 
     async connectFastestInCountry(iso: string): Promise<void> {
         const {client, state} = this;
-        if (!client.cliPath || state.busy || state.findingFastest || client.cancelled)
+        if (!client.cliPath || state.busy || state.findingFastest || client.cancelled ||
+            state.isStarting(GLib.get_monotonic_time()))
             return;
         this.controller.clearTerminalRetry();
         state.findingFastest = true;

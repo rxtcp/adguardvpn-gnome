@@ -18,9 +18,9 @@ export class ConnectionController {
     async toggle(): Promise<void> {
         const {client, state, view} = this;
         const {cliPath} = client;
+        view.checked = state.connected;
         if (state.busy || state.findingFastest || client.cancelled)
             return;
-        view.checked = state.connected;
         if (state.isStarting(GLib.get_monotonic_time()))
             return;
         if (!cliPath) {
@@ -50,7 +50,8 @@ export class ConnectionController {
     async connect(request: ConnectionRequest): Promise<boolean> {
         const {client, state, view, selection} = this;
         const {cliPath} = client;
-        if (state.busy || state.findingFastest || client.cancelled || !cliPath)
+        if (state.busy || state.findingFastest || client.cancelled || !cliPath ||
+            state.isStarting(GLib.get_monotonic_time()))
             return false;
         this.clearTerminalRetry();
         if (request.kind === 'location' && state.connected &&
@@ -94,17 +95,32 @@ export class ConnectionController {
         return true;
     }
 
-    retryInTerminal(): void {
+    async retryInTerminal(): Promise<void> {
         const retry = this.terminalRetry;
         if (!retry || this.state.busy)
             return;
+        let completion: Promise<void>;
         try {
-            openActionTerminal(retry.cliPath, retry.action, retry.location);
+            completion = openActionTerminal(retry.cliPath, retry.action, retry.location);
         } catch (error) {
             Main.notify('AdGuard VPN', `Could not open a terminal: ${errorMessage(error)}`);
             return;
         }
         this.clearTerminalRetry();
+        this.state.beginAction();
+        this.view.reactive = false;
+        this.view.subtitle = 'Waiting for terminal…';
+        try {
+            await completion;
+        } catch (error) {
+            if (!this.client.cancelled) {
+                this.terminalRetry = retry;
+                this.setRetryAvailable(true);
+                Main.notify('AdGuard VPN', `Could not open a terminal: ${errorMessage(error)}`);
+            }
+        } finally {
+            this.finishAction();
+        }
     }
 
     clearTerminalRetry(): void {
@@ -122,7 +138,7 @@ export class ConnectionController {
     }
 
     private finishAction(): void {
-        this.state.busy = false;
+        this.state.endAction();
         if (!this.client.cancelled) {
             this.view.reactive = true;
             void this.refresh();

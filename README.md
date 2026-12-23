@@ -52,7 +52,8 @@ It takes effect when General mode is active.
 
 If a connection command fails, the extension shows the CLI error. Select
 **Retry in Terminal** in the server menu to run the command interactively and
-answer any administrator prompt for TUN.
+answer any administrator prompt for TUN. The extension waits for the terminal
+command to finish before starting another connection change or exclusion save.
 
 ## Upgrading from an older checkout
 

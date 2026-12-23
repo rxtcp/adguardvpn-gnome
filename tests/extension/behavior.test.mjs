@@ -165,7 +165,7 @@ test('connection errors wait for an explicit retry before opening the Fedora ter
     ]);
 
     app.commands.push({output: 'Connected to Miami'});
-    await app.refresh();
+    await app.finishTerminalAction();
     assert.equal(app.toggle.checked, true);
     assert.equal(app.toggle.subtitle, 'US -> MIAMI');
     app.commands.push({success: false, output: 'Access denied'});
@@ -338,4 +338,69 @@ test('late status error during connect does not replace the action caption', asy
     assert.equal(app.toggle.subtitle, 'US -> MIAMI');
     assert.equal(app.calls.length, count + 1);
     app.stop();
+});
+
+test('city and fastest selections wait for the previous connection startup', async () => {
+    const app = await start();
+    app.commands.push({output: 'OK'}, {output: 'VPN active, but status unavailable'});
+    await app.click();
+    assert.equal(app.toggle.subtitle, 'Connecting…');
+    const count = app.calls.length;
+    await app.press('⚡ Connect to fastest server');
+    await app.press('Connect to lowest-ping server in United States');
+    await app.press('🇺🇸 United States');
+    await app.press('New York — 10 ms');
+    assert.equal(app.calls.length, count);
+    app.commands.push({output: 'Connected to Miami'});
+    await app.refresh();
+    app.commands.push({output: 'Disconnected'}, {output: 'OK'}, {output: 'Connected to New York'});
+    await app.press('New York — 10 ms');
+    assert.deepEqual(plain(app.calls.slice(-3).map(call => call.argv.slice(1))), [['disconnect'], ['connect', '-l', 'New York'], ['status']]);
+    app.stop();
+});
+
+test('terminal startup failure restores the retry action and refreshes status', async () => {
+    const app = await start({programs: {'adguardvpn-cli': '/cli', ptyxis: '/ptyxis'}});
+    app.commands.push({success: false, output: 'Password required'});
+    await app.click();
+    app.commands.push({waitError: 'Terminal rejected the command'});
+    await app.press(terminalRetryLabel);
+    assert.match(app.notifications.at(-1)[1], /Could not open a terminal: Terminal rejected the command/);
+    assert.equal(retryMenuAction(app).visible, true);
+    assert.equal(app.toggle.reactive, true);
+    assert.equal(app.calls.at(-1).argv[1], 'status');
+    app.stop();
+});
+
+test('a pending terminal retry keeps serializing actions after re-enabling the extension', async () => {
+    const app = await start({programs: {'adguardvpn-cli': '/cli', ptyxis: '/ptyxis'}});
+    app.commands.push({success: false, output: 'Password required'});
+    await app.click();
+    await app.press(terminalRetryLabel);
+    assert.equal(app.startTerminalAction(), true);
+    app.stop();
+    app.commands.push({output: listing});
+    await app.start();
+    const count = app.calls.length;
+    await app.click();
+    await app.press('⚡ Connect to fastest server');
+    assert.equal(app.calls.length, count);
+    await app.finishTerminalAction();
+    app.commands.push({output: 'Connected to Miami'});
+    await app.refresh();
+    assert.equal(app.toggle.subtitle, 'US -> MIAMI');
+    app.stop();
+});
+
+test('a terminal startup expiry after shutdown does not report to the removed UI', async () => {
+    const app = await start({programs: {'adguardvpn-cli': '/cli', ptyxis: '/ptyxis'}});
+    app.commands.push({success: false, output: 'Password required'});
+    await app.click();
+    await app.press(terminalRetryLabel);
+    const count = app.notifications.length;
+    app.stop();
+    app.advance(11);
+    await app.checkTerminalAction();
+    assert.equal(app.notifications.length, count);
+    assert.equal(app.terminalDirectories.size, 0);
 });

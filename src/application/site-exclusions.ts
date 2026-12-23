@@ -39,7 +39,7 @@ export class SiteExclusions {
                 throw new Error(addError ?? `${domain} is missing from the General exclusion list.`);
             return domain;
         } finally {
-            state.busy = false;
+            state.endAction();
             if (!client.cancelled) {
                 this.toggle.reactive = true;
                 void this.refresh();

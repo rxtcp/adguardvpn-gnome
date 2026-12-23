@@ -25,7 +25,8 @@ Local GNOME Shell extension for Fedora Workstation.
 If a connection command fails, the notification shows the CLI error. Select
 **Retry in Terminal** from the server menu to repeat that operation in Ptyxis
 or another supported terminal. The CLI can then prompt for the administrator
-password for TUN operations.
+password for TUN operations. Connection changes and site exclusion saves are
+paused while that terminal command runs.
 
 ## Add a site exclusion
 
