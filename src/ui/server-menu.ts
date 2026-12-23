@@ -16,7 +16,6 @@ interface ServerMenuActions {
     connectFastestInCountry(iso: string): void;
     refresh(): void;
     retryInTerminal(): void;
-    addSiteExclusion(): void;
 }
 
 export class ServerMenu {
@@ -26,6 +25,7 @@ export class ServerMenu {
     private readonly backButton: St.Button;
     private readonly list = createVerticalBoxLayout();
     private readonly scroll = new St.ScrollView({style_class: 'vfade', overlay_scrollbars: true});
+    private readonly serverBrowser = new PopupMenu.PopupMenuSection();
 
     constructor(private readonly menu: QuickToggleMenu, planetIcon: Gio.Icon,
         private readonly selection: LocationSelection, private readonly actions: ServerMenuActions) {
@@ -36,22 +36,19 @@ export class ServerMenu {
         menu.addMenuItem(section);
         section.addAction('⚡ Connect to fastest server', () => actions.connectFastest());
         section.addAction('Refresh server list', () => actions.refresh());
-        section.addAction('Add Site Exclusion…', () => {
-            menu.close();
-            actions.addSiteExclusion();
-        });
         this.terminalRetryItem = section.addAction('Retry in Terminal', () => actions.retryInTerminal());
         this.terminalRetryItem.hide();
-        menu.addMenuItem(this.title);
+        menu.addMenuItem(this.serverBrowser);
+        this.serverBrowser.addMenuItem(this.title);
         this.backButton = createServerButton('← Back to countries', () => this.showCountries());
         this.backButton.hide();
-        menu.box.add_child(this.backButton);
+        this.serverBrowser.box.add_child(this.backButton);
         const monitorHeight = Main.layoutManager.primaryMonitor?.height ?? 900;
         const scrollHeight = Math.max(160, Math.min(300, Math.floor(monitorHeight * 0.36)));
         this.scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
         this.scroll.set_child(this.list);
         this.scroll.set_height(scrollHeight);
-        menu.box.add_child(this.scroll);
+        this.serverBrowser.box.add_child(this.scroll);
         menu.connect('open-state-changed', (_menu, open: boolean) => {
             if (open)
                 this.showCountries();
@@ -61,6 +58,10 @@ export class ServerMenu {
 
     setRetryAvailable(available: boolean): void {
         this.terminalRetryItem.visible = available;
+    }
+
+    setExclusionsExpanded(expanded: boolean): void {
+        this.serverBrowser.actor.visible = !expanded;
     }
 
     setDefault(display: string): void {

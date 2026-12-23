@@ -25,7 +25,7 @@ test('initial state, polling interval and complete shutdown', async () => {
 test('server menu exposes the connection and refresh actions', async () => {
     const app = await start();
     const labels = app.actors.flatMap(actor => (actor.actions ?? []).filter(action => action.visible).map(action => action.text));
-    assert.deepEqual(labels, ['⚡ Connect to fastest server', 'Refresh server list', 'Add Site Exclusion…']);
+    assert.deepEqual(labels, ['⚡ Connect to fastest server', 'Refresh server list']);
     app.stop();
 });
 
@@ -33,7 +33,7 @@ for (const shellVersion of [45, 51]) {
     test(`GNOME Shell ${shellVersion} shows the menu header and server list vertically`, async () => {
         const app = await start({shellVersion});
         const title = app.actors.find(actor => actor.text === 'AdGuard VPN');
-        const scroll = app.toggle.menu.box.children.find(actor => actor.policy);
+        const scroll = app.actors.find(actor => actor.policy);
         assert.equal(title.parent.isVertical, true);
         assert.equal(scroll.children[0].isVertical, true);
         assert.equal(scroll.children[0].children.length, 2);
@@ -117,7 +117,7 @@ test('country navigation sorts cities, keeps back outside scroll, and reconnects
     const scroll = app.actors.find(actor => actor.policy);
     assert.equal(scroll.children[0].children[0].child.children[0].text, 'New York — 10 ms');
     assert.equal(scroll.scroll, 0);
-    assert.ok(app.toggle.menu.box.children.some(child => child.visible && child.child?.children?.[0]?.text === '← Back to countries'));
+    assert.ok(app.actors.some(child => child.visible && child.child?.children?.[0]?.text === '← Back to countries'));
     app.commands.push({output: 'Connected to Miami'}); await app.refresh();
     app.commands.push({output: 'Disconnected'}, {output: 'OK'}, {output: 'Connected to New York'});
     await app.press('New York — 10 ms');

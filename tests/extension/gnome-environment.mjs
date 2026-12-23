@@ -3,7 +3,7 @@ import vm from 'node:vm';
 
 export async function createEnvironment(options = {}) {
     const calls = [], notifications = [], warnings = [], timers = new Map();
-    const processes = [], actors = [], commands = [], dialogs = [];
+    const processes = [], actors = [], commands = [];
     let clock = 1_000_000, nextId = 1, saved = options.saved, cancelled = false;
     const cancelHandlers = new Map();
     const terminalDirectories = new Set();
@@ -17,12 +17,23 @@ export async function createEnvironment(options = {}) {
         add_child(child) { this.children.push(child); child.parent = this; }
         insert_child_at_index(child, index) { this.children.splice(index, 0, child); child.parent = this; }
         get_children() { return [...this.children]; }
-        connect(signal, callback) { this.handlers.set(signal, callback); return nextId++; }
-        emit(signal, ...args) { return this.handlers.get(signal)?.(this, ...args); }
+        connect(signal, callback) {
+            const handlers = this.handlers.get(signal) ?? [];
+            handlers.push(callback);
+            this.handlers.set(signal, handlers);
+            return nextId++;
+        }
+        emit(signal, ...args) {
+            let result;
+            for (const callback of this.handlers.get(signal) ?? [])
+                result = callback(this, ...args);
+            return result;
+        }
         hide() { this.visible = false; }
         show() { this.visible = true; }
         destroy() {
             this.destroyed = true;
+            this.emit('destroy');
             if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this);
             for (const child of [...this.children]) child.destroy();
         }
@@ -58,37 +69,52 @@ export async function createEnvironment(options = {}) {
         get_text() { return this.text ?? ''; }
         set_text(text) { this.text = text; }
     }
-    class ModalDialog extends Actor {
+    class Menu extends Actor {
         constructor() {
             super();
-            this.contentLayout = new Actor();
-            this.add_child(this.contentLayout);
-            this.buttons = [];
-            dialogs.push(this);
+            this.box = new Actor();
+            this.add_child(this.box);
+            this.actions = [];
+            this.isOpen = false;
         }
-        addButton(info) {
-            const button = new Actor({label: info.label});
-            button.connect('clicked', info.action);
-            this.add_child(button);
-            this.buttons.push({info, button});
-            return button;
+        get actor() { return this; }
+        addMenuItem(item, position) {
+            const before = this.box.children.filter(child => child.isMenuItem)[position];
+            const index = before ? this.box.children.indexOf(before) : this.box.children.length;
+            item.isMenuItem = true;
+            this.box.insert_child_at_index(item, index);
+            if (item.menu) this.box.insert_child_at_index(item.menu, index + 1);
         }
-        setInitialKeyFocus(entry) { this.initialKeyFocus = entry; }
-        open() { return !options.dialogOpenFails; }
-        close() { this.destroy(); }
-        destroy() { this.emit('destroy'); super.destroy(); }
-        pressKey(key) { this.buttons.find(({info}) => info.key === key)?.button.emit('clicked'); }
-    }
-    class Menu extends Actor {
-        constructor() { super(); this.box = new Actor(); this.add_child(this.box); this.actions = []; }
-        addMenuItem(item) { this.box.add_child(item); }
         addAction(text, callback) {
             const action = new Actor({text, callback});
             this.box.add_child(action);
             this.actions.push(action);
             return action;
         }
-        close() { this.open = false; }
+        open() {
+            if (this.isOpen) return;
+            this.isOpen = true;
+            this.show();
+            this.emit('open-state-changed', true);
+        }
+        close() {
+            if (!this.isOpen) return;
+            this.isOpen = false;
+            this.emit('open-state-changed', false);
+            this.hide();
+        }
+    }
+    class PopupSubMenuMenuItem extends Actor {
+        constructor(text) {
+            super({accessible_name: text, label: {text}});
+            this.menu = new Menu();
+            this.menu.hide();
+            this.connect('clicked', () => this.setSubmenuShown(!this.menu.isOpen));
+        }
+        setSubmenuShown(shown) {
+            if (shown) this.menu.open();
+            else this.menu.close();
+        }
     }
     class Toggle extends Actor {
         constructor(properties) { super(properties); this.menu = new Menu(); this.add_child(this.menu); }
@@ -179,16 +205,14 @@ export async function createEnvironment(options = {}) {
         panel: {statusArea: {quickSettings: {addExternalIndicator: value => { indicator = value; }}}},
     };
     const gi = {Gio, GLib, GObject: {registerClass: type => type},
-        Clutter: {ActorAlign: {CENTER: 1}, Orientation: orientation, KEY_Escape: 0xff1b},
+        Clutter: {ActorAlign: {CENTER: 1}, Orientation: orientation}, Pango: {WrapMode: {CHAR: 1}},
         St: {BoxLayout, Bin: Actor, Icon: Actor, Label, Entry, Button: Actor, ScrollView: Actor,
             PolicyType: {NEVER: 0, AUTOMATIC: 1}}};
     const extensionBase = class { constructor() { this.dir = {get_child: () => ({get_child: () => ({})})}; } };
     const imports = {
         'resource:///org/gnome/shell/extensions/extension.js': {Extension: extensionBase},
         'resource:///org/gnome/shell/ui/main.js': Main,
-        'resource:///org/gnome/shell/ui/modalDialog.js': {ModalDialog},
-        'resource:///org/gnome/shell/ui/dialog.js': {MessageDialogContent: Actor},
-        'resource:///org/gnome/shell/ui/popupMenu.js': {PopupMenuSection: Menu,
+        'resource:///org/gnome/shell/ui/popupMenu.js': {PopupMenuSection: Menu, PopupSubMenuMenuItem,
             PopupSeparatorMenuItem: class extends Actor { constructor(text) { super(); this.label = {text}; } }},
         'resource:///org/gnome/shell/ui/quickSettings.js': {QuickMenuToggle: Toggle, SystemIndicator: Indicator},
     };
@@ -230,7 +254,7 @@ export async function createEnvironment(options = {}) {
     const extension = new entry.default();
     const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
     return {
-        calls, notifications, warnings, timers, processes, commands, actors, dialogs, Gio, GLib,
+        calls, notifications, warnings, timers, processes, commands, actors, Gio, GLib,
         entry: {namespace}, importModule, settle, createMenu: () => new Menu(),
         get saved() { return saved; }, get indicator() { return indicator; },
         get toggle() { return indicator.quickSettingsItems[0]; },

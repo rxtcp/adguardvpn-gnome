@@ -30,18 +30,19 @@ the terminal command to finish. If it fails, select **Retry in Terminal** to
 try again. A failed manual retry keeps the terminal open so you can read the
 error. Press Enter to close that window.
 
-## Add a site exclusion
+## Site exclusions
 
-Open the AdGuard VPN menu and select **Add Site Exclusion…**. Enter one domain
-or subdomain, such as `example.com` or `news.example.com`, and select **Add**.
+Expand **Exclusions** in the AdGuard VPN menu to see the saved General list.
+Enter one domain or subdomain, such as `example.com` or `news.example.com`, and
+select **+** or press Enter. Collapse **Exclusions** to return to the server list.
 Use an ASCII domain name without a URL, port, or wildcard. For international
 domains, enter the Punycode form. AdGuard VPN stores the entry in its General
 list, where listed domains bypass the VPN while General mode is active. If Selective mode is active, the saved entry becomes effective when you
 switch to General mode in the CLI.
 
-The dialog reports the saved entry after checking the General list. While a save
-is running, **Close** dismisses the dialog. Check the General list in the CLI
-if you close the dialog before it reports the result.
+The list refreshes when the CLI confirms the saved entry. Reopen **Exclusions**
+to see changes made outside the extension or the result of a save that finished
+after you closed the menu.
 
 ## Installation
 

@@ -96,6 +96,6 @@ test('a country removed during refresh cannot open an obsolete city list', async
     view.render([{iso: 'US', country: 'United States', city: 'Miami', ping: 5}]);
     selected.groups.clear();
     await app.press('🇺🇸 United States');
-    const title = menu.box.children.find(child => child.label);
+    const title = app.actors.find(child => child.label?.text === 'Available servers');
     assert.equal(title.label.text, 'Available servers');
 });

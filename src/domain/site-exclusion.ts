@@ -22,10 +22,10 @@ export function parseSiteExclusionMode(output: string): SiteExclusionMode | null
     return mode === 'general' || mode === 'selective' ? mode : null;
 }
 
-export function generalExclusionsContain(output: string, domain: string): boolean {
+export function parseGeneralExclusions(output: string): string[] {
     const [heading, ...entries] = cleanCliOutput(output).split('\n').map(line => line.trim()).filter(Boolean);
     if (heading?.toLowerCase() !== 'exclusions for general mode:' ||
         !entries.every(entry => /^[\p{L}\p{M}\p{N}.*:\/\[\]-]+$/u.test(entry)))
         throw new Error('Unexpected CLI output for the General exclusion list.');
-    return entries.some(entry => entry.toLowerCase().replace(/\.$/, '') === domain);
+    return entries;
 }

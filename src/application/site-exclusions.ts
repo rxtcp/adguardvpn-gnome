@@ -1,6 +1,6 @@
 import GLib from 'gi://GLib';
 import {cleanCliOutput, errorMessage} from '../domain/cli-output.js';
-import {generalExclusionsContain, normalizeSiteDomain, parseSiteExclusionMode} from '../domain/site-exclusion.js';
+import {normalizeSiteDomain, parseGeneralExclusions, parseSiteExclusionMode} from '../domain/site-exclusion.js';
 import type {SiteExclusionMode} from '../domain/site-exclusion.js';
 import type {ToggleView} from '../domain/types.js';
 import type {ConnectionState} from './connection-state.js';
@@ -19,7 +19,14 @@ export class SiteExclusions {
         }
     }
 
-    async add(input: string): Promise<string> {
+    async readGeneralList(): Promise<string[]> {
+        const result = await this.client.run(['site-exclusions', 'show', '--for-mode', 'general'], 6);
+        if (!result.success)
+            throw new Error(cleanCliOutput(result.output).trim() || 'Could not read the General exclusion list.');
+        return parseGeneralExclusions(result.output);
+    }
+
+    async add(input: string): Promise<{domain: string; entries: string[]}> {
         const domain = normalizeSiteDomain(input);
         const {client, state} = this;
         if (client.cancelled)
@@ -35,9 +42,10 @@ export class SiteExclusions {
             const addError = await this.addDomain(domain);
             if (client.cancelled)
                 throw new Error('Cancelled');
-            if (!await this.verifyDomain(domain, addError))
+            const entries = await this.readSavedList(addError);
+            if (!entries.some(entry => entry.toLowerCase().replace(/\.$/, '') === domain))
                 throw new Error(addError ?? `${domain} is missing from the General exclusion list.`);
-            return domain;
+            return {domain, entries};
         } finally {
             state.endAction();
             if (!client.cancelled) {
@@ -56,12 +64,9 @@ export class SiteExclusions {
         }
     }
 
-    private async verifyDomain(domain: string, addError: string | null): Promise<boolean> {
+    private async readSavedList(addError: string | null): Promise<string[]> {
         try {
-            const result = await this.client.run(['site-exclusions', 'show', '--for-mode', 'general'], 6);
-            if (!result.success)
-                throw new Error(cleanCliOutput(result.output).trim() || 'Could not read the General exclusion list.');
-            return generalExclusionsContain(result.output, domain);
+            return await this.readGeneralList();
         } catch (error) {
             const reason = `Could not verify the exclusion: ${errorMessage(error)}`;
             throw new Error(addError ? `${addError}\n${reason}` : reason);
