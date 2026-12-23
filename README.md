@@ -50,10 +50,13 @@ The extension uses your desktop user's existing AdGuard VPN profile. Select
 and select **Add**. The extension confirms the saved entry in the General list.
 It takes effect when General mode is active.
 
-If a connection command fails, the extension shows the CLI error. Select
-**Retry in Terminal** in the server menu to run the command interactively and
-answer any administrator prompt for TUN. The extension waits for the terminal
-command to finish before starting another connection change or exclusion save.
+Starting a connection opens a terminal such as Ptyxis automatically. If the
+CLI asks for the administrator password for TUN, enter it in the terminal and
+press Enter. The window closes when the command finishes. The toggle checks
+the VPN status before showing it as connected. If the command fails, use
+**Retry in Terminal** in the server menu to see the CLI error and try again.
+Status checks and normal disconnection run in the background. If no supported
+terminal is installed, connection attempts also run in the background.
 
 ## Upgrading from an older checkout
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
@@ -39,12 +39,38 @@ for (const terminal of ['xterm', 'kgx']) test(`terminal ${terminal} uses positio
     await completion;
 });
 
-test('terminal absence and launch errors report the cause', async () => {
+test('terminal discovery distinguishes an absent terminal from a launch error', async () => {
     const absent = await createEnvironment({includeFunctions: true, programs: {}});
-    assert.throws(() => absent.entry.namespace.openActionTerminal('/cli', 'disconnect'), /No supported terminal found/);
+    assert.equal(absent.entry.namespace.openActionTerminal('/cli', 'disconnect'), null);
     const broken = await createEnvironment({includeFunctions: true, programs: {kgx: '/bin/kgx'}});
     broken.commands.push({spawnError: 'missing'});
     assert.throws(() => broken.entry.namespace.openActionTerminal('/cli', 'disconnect'), /missing/);
+});
+
+for (const exitCode of [0, 1]) test(`automatic terminal closes after submitting the prompt (exit ${exitCode})`, async t => {
+    const temporary = mkdtempSync(join(tmpdir(), 'adguard-terminal-test-'));
+    t.after(() => rmSync(temporary, {recursive: true, force: true}));
+    const cli = join(temporary, 'adguardvpn-cli');
+    writeFileSync(cli, '#!/bin/sh\nprintf "Administrator password: "\nread -r _ || exit 2\nexit "$CLI_EXIT_CODE"\n', {mode: 0o700});
+    const retryDirectory = join(temporary, 'retry');
+    mkdirSync(retryDirectory);
+    mkdirSync(join(retryDirectory, 'pending'));
+    const app = await createEnvironment({includeFunctions: true, retryDirectory, programs: {kgx: '/bin/kgx'}});
+    const completion = app.entry.namespace.openActionTerminal(cli, 'connect', 'Miami', 'automatic');
+    const argv = app.calls[0].argv;
+    const input = join(temporary, 'input');
+    const output = join(temporary, 'output');
+    writeFileSync(input, '\n');
+    const inputFd = openSync(input, 'r'), outputFd = openSync(output, 'w');
+    t.after(() => { closeSync(inputFd); closeSync(outputFd); });
+    const result = spawnSync(argv[2], argv.slice(3), {stdio: [inputFd, outputFd, 'ignore'], timeout: 1000,
+        env: {...process.env, CLI_EXIT_CODE: String(exitCode)}});
+    assert.ifError(result.error);
+    assert.equal(result.status, 0);
+    assert.equal(readFileSync(output, 'utf8'), 'Administrator password: ');
+    assert.equal(existsSync(join(retryDirectory, 'failed')), exitCode !== 0);
+    await app.finishTerminalAction(exitCode === 0);
+    assert.equal(await completion, exitCode === 0);
 });
 
 for (const disconnectCode of [0, 1]) test(`terminal switch connects only after a successful disconnect (${disconnectCode})`, async t => {
@@ -64,15 +90,17 @@ for (const disconnectCode of [0, 1]) test(`terminal switch connects only after a
     const app = await createEnvironment({includeFunctions: true, retryDirectory, programs: {ptyxis: '/bin/ptyxis'}});
     const completion = app.entry.namespace.openActionTerminal(cli, 'switch', 'New York');
     const argv = app.calls[0].argv;
-    const result = spawnSync(argv[2], argv.slice(3), {stdio: 'ignore',
+    const scriptIndex = argv.indexOf('--') + 1;
+    const result = spawnSync(argv[scriptIndex], argv.slice(scriptIndex + 1), {stdio: 'ignore',
         env: {...process.env, CLI_COMMAND_LOG: log, CLI_DISCONNECT_CODE: String(disconnectCode)}});
     assert.ifError(result.error);
-    assert.equal(result.status, disconnectCode);
+    assert.equal(result.status, 0);
     const commands = readFileSync(log, 'utf8').trim().split('\n');
     assert.deepEqual(commands, disconnectCode === 0 ? ['disconnect', 'connect', '-l', 'New York'] : ['disconnect']);
-    assert.equal(existsSync(retryDirectory), false);
-    await app.finishTerminalAction();
-    await completion;
+    assert.equal(existsSync(retryDirectory), disconnectCode !== 0);
+    assert.equal(existsSync(join(retryDirectory, 'failed')), disconnectCode !== 0);
+    await app.finishTerminalAction(disconnectCode === 0);
+    assert.equal(await completion, disconnectCode === 0);
 });
 
 test('terminal launch failure releases its pending operation', async () => {
@@ -100,7 +128,7 @@ test('a command that never starts expires and cannot claim the expired retry', a
 test('an unavailable retry directory prevents the terminal from launching', async () => {
     const app = await createEnvironment({includeFunctions: true, retryDirectoryError: true,
         programs: {ptyxis: '/bin/ptyxis'}});
-    assert.throws(() => app.entry.namespace.openActionTerminal('/cli', 'connect', 'Miami'), /prepare the terminal retry/);
+    assert.throws(() => app.entry.namespace.openActionTerminal('/cli', 'connect', 'Miami'), /prepare the terminal command/);
     assert.equal(app.calls.length, 0);
     assert.equal(app.terminalDirectories.size, 0);
 });
@@ -120,7 +148,8 @@ test('a delayed terminal shell cannot invoke the CLI after its retry expired', a
     await app.checkTerminalAction();
     await expired;
     const argv = app.calls[0].argv;
-    const result = spawnSync(argv[2], argv.slice(3), {stdio: 'ignore',
+    const scriptIndex = argv.indexOf('--') + 1;
+    const result = spawnSync(argv[scriptIndex], argv.slice(scriptIndex + 1), {stdio: 'ignore',
         env: {...process.env, CLI_COMMAND_LOG: log}});
     assert.ifError(result.error);
     assert.equal(result.status, 1);

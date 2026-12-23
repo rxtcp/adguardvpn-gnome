@@ -70,14 +70,27 @@ export class ConnectionController {
                     throw new Error(disconnected.output || 'Could not disconnect from the previous server');
                 needsDisconnect = false;
             }
-            const args = request.kind === 'fastest' ? ['connect', '-f'] : ['connect', '-l', request.location];
-            const connected = await client.run(args, 30);
-            if (!connected.success)
-                throw new Error(connected.output || 'Could not connect to the server');
+            const action = request.kind === 'fastest' ? 'fastest' : 'connect';
+            const location = request.kind === 'location' ? request.location : '';
+            const terminal = openActionTerminal(cliPath, action, location, 'automatic');
+            let output = '';
+            if (terminal) {
+                view.subtitle = 'Waiting for terminal…';
+                if (!await terminal)
+                    throw new Error('The terminal command failed or was cancelled');
+            } else {
+                const args = action === 'fastest' ? ['connect', '-f'] : ['connect', '-l', location];
+                const connected = await client.run(args, 30);
+                if (!connected.success)
+                    throw new Error(connected.output || 'Could not connect to the server');
+                output = connected.output;
+            }
+            if (client.cancelled)
+                return true;
             state.connectionRequestedAt = GLib.get_monotonic_time();
             state.statusUnavailableSince = 0;
             if (request.kind === 'fastest') {
-                const match = cleanCliOutput(connected.output).match(/^Successfully Connected to\s+(.+?)\s*$/im);
+                const match = cleanCliOutput(output).match(/^Successfully Connected to\s+(.+?)\s*$/im);
                 if (match)
                     selection.remember(match[1]!);
             } else {
@@ -99,9 +112,12 @@ export class ConnectionController {
         const retry = this.terminalRetry;
         if (!retry || this.state.busy)
             return;
-        let completion: Promise<void>;
+        let completion: Promise<boolean>;
         try {
-            completion = openActionTerminal(retry.cliPath, retry.action, retry.location);
+            const terminal = openActionTerminal(retry.cliPath, retry.action, retry.location);
+            if (!terminal)
+                throw new Error('No supported terminal found');
+            completion = terminal;
         } catch (error) {
             Main.notify('AdGuard VPN', `Could not open a terminal: ${errorMessage(error)}`);
             return;
