@@ -27,6 +27,19 @@ If a connection command fails, the notification shows the CLI error. Select
 or another supported terminal. The CLI can then prompt for the administrator
 password for TUN operations.
 
+## Add a site exclusion
+
+Open the AdGuard VPN menu and select **Add Site Exclusion…**. Enter one domain
+or subdomain, such as `example.com` or `news.example.com`, and select **Add**.
+Use an ASCII domain name without a URL, port, or wildcard. For international
+domains, enter the Punycode form. AdGuard VPN stores the entry in its General
+list, where listed domains bypass the VPN while General mode is active. If Selective mode is active, the saved entry becomes effective when you
+switch to General mode in the CLI.
+
+The dialog reports the saved entry after checking the General list. While a save
+is running, **Close** dismisses the dialog. Check the General list in the CLI
+if you close the dialog before it reports the result.
+
 ## Installation
 
 Check your GNOME Shell version (the metadata lists GNOME 45–51; these versions

@@ -96,7 +96,7 @@ export class ConnectionController {
 
     retryInTerminal(): void {
         const retry = this.terminalRetry;
-        if (!retry)
+        if (!retry || this.state.busy)
             return;
         try {
             openActionTerminal(retry.cliPath, retry.action, retry.location);

@@ -15,6 +15,7 @@ interface ServerMenuActions {
     connectFastestInCountry(iso: string): void;
     refresh(): void;
     retryInTerminal(): void;
+    addSiteExclusion(): void;
 }
 
 export class ServerMenu {
@@ -34,6 +35,10 @@ export class ServerMenu {
         menu.addMenuItem(section);
         section.addAction('⚡ Connect to fastest server', () => actions.connectFastest());
         section.addAction('Refresh server list', () => actions.refresh());
+        section.addAction('Add Site Exclusion…', () => {
+            menu.close();
+            actions.addSiteExclusion();
+        });
         this.terminalRetryItem = section.addAction('Retry in Terminal', () => actions.retryInTerminal());
         this.terminalRetryItem.hide();
         menu.addMenuItem(this.title);
