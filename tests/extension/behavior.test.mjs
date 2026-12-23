@@ -25,7 +25,7 @@ test('initial state, polling interval and complete shutdown', async () => {
 test('server menu exposes the connection and refresh actions', async () => {
     const app = await start();
     const labels = app.actors.flatMap(actor => (actor.actions ?? []).filter(action => action.visible).map(action => action.text));
-    assert.deepEqual(labels, ['⚡ Connect to fastest server', 'Refresh server list']);
+    assert.deepEqual(labels, ['⚡ Connect to fastest server', 'Refresh server list', 'Add Site Exclusion…']);
     app.stop();
 });
 

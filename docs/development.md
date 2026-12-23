@@ -10,6 +10,7 @@
 | `src/application/connection-controller.ts` | Connect, disconnect, switch sequencing, and explicit terminal retry. |
 | `src/application/status-monitor.ts` | Eight-second polling, confirmed connection state and startup/status grace periods. |
 | `src/application/location-selection.ts` | Saved default, country resolution and display labels. |
+| `src/application/site-exclusions.ts` | CLI reads and writes for the General exclusion list, serialized with connection actions. |
 | `src/application/server-catalog.ts` | Shared server listing and country-specific latency selection. |
 | `src/ui/` | GNOME toggle/indicator, menu header, navigation and scrollable server buttons. |
 | `extension/` | Metadata, documentation and icon copied into the build. |
@@ -65,6 +66,10 @@ On Fedora, also exercise a TUN connection that prompts for administrator
 approval. Verify that the notification reports the CLI error. Use the keyboard
 to select **Retry in Terminal** and check that the toggle picks up the confirmed
 status after the CLI connects.
+
+With authorization to update the test VPN profile, open **Add Site Exclusion…**
+from the keyboard and add a test domain. Verify the saved General list and the
+mode hint in Selective mode.
 
 Automated tests do not establish GNOME ABI compatibility, real CLI output on every
 release, or live network/tunnel behavior.

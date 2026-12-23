@@ -3,7 +3,7 @@ import vm from 'node:vm';
 
 export async function createEnvironment(options = {}) {
     const calls = [], notifications = [], warnings = [], timers = new Map();
-    const processes = [], actors = [], commands = [];
+    const processes = [], actors = [], commands = [], dialogs = [];
     let clock = 1_000_000, nextId = 1, saved = options.saved, cancelled = false;
     const cancelHandlers = new Map();
     class Actor {
@@ -27,8 +27,37 @@ export async function createEnvironment(options = {}) {
         }
         set_child(child) { this.add_child(child); }
         set_policy(...policy) { this.policy = policy; }
+        set_activatable(activatable) { this.activatable = activatable; }
         set_height(height) { this.height = height; }
         get_vadjustment() { return {set_value: value => { this.scroll = value; }}; }
+    }
+    class Label extends Actor {
+        constructor(properties) { super(properties); this.clutter_text = new Actor(); }
+    }
+    class Entry extends Label {
+        get_text() { return this.text ?? ''; }
+        set_text(text) { this.text = text; }
+    }
+    class ModalDialog extends Actor {
+        constructor() {
+            super();
+            this.contentLayout = new Actor();
+            this.add_child(this.contentLayout);
+            this.buttons = [];
+            dialogs.push(this);
+        }
+        addButton(info) {
+            const button = new Actor({label: info.label});
+            button.connect('clicked', info.action);
+            this.add_child(button);
+            this.buttons.push({info, button});
+            return button;
+        }
+        setInitialKeyFocus(entry) { this.initialKeyFocus = entry; }
+        open() { return !options.dialogOpenFails; }
+        close() { this.destroy(); }
+        destroy() { this.emit('destroy'); super.destroy(); }
+        pressKey(key) { this.buttons.find(({info}) => info.key === key)?.button.emit('clicked'); }
     }
     class Menu extends Actor {
         constructor() { super(); this.box = new Actor(); this.actions = []; }
@@ -92,13 +121,15 @@ export async function createEnvironment(options = {}) {
         layoutManager: {primaryMonitor: options.noMonitor ? null : {height: options.height ?? 900}},
         panel: {statusArea: {quickSettings: {addExternalIndicator: value => { indicator = value; }}}},
     };
-    const gi = {Gio, GLib, GObject: {registerClass: type => type}, Clutter: {ActorAlign: {CENTER: 1}},
-        St: {BoxLayout: Actor, Bin: Actor, Icon: Actor, Label: Actor, Button: Actor, ScrollView: Actor,
+    const gi = {Gio, GLib, GObject: {registerClass: type => type}, Clutter: {ActorAlign: {CENTER: 1}, KEY_Escape: 0xff1b},
+        St: {BoxLayout: Actor, Bin: Actor, Icon: Actor, Label, Entry, Button: Actor, ScrollView: Actor,
             PolicyType: {NEVER: 0, AUTOMATIC: 1}}};
     const extensionBase = class { constructor() { this.dir = {get_child: () => ({get_child: () => ({})})}; } };
     const imports = {
         'resource:///org/gnome/shell/extensions/extension.js': {Extension: extensionBase},
         'resource:///org/gnome/shell/ui/main.js': Main,
+        'resource:///org/gnome/shell/ui/modalDialog.js': {ModalDialog},
+        'resource:///org/gnome/shell/ui/dialog.js': {MessageDialogContent: Actor},
         'resource:///org/gnome/shell/ui/popupMenu.js': {PopupMenuSection: Menu,
             PopupSeparatorMenuItem: class extends Actor { constructor(text) { super(); this.label = {text}; } }},
         'resource:///org/gnome/shell/ui/quickSettings.js': {QuickMenuToggle: Toggle, SystemIndicator: Indicator},
@@ -140,7 +171,7 @@ export async function createEnvironment(options = {}) {
     const extension = new entry.namespace.default();
     const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
     return {
-        calls, notifications, warnings, timers, processes, commands, actors, Gio, GLib,
+        calls, notifications, warnings, timers, processes, commands, actors, dialogs, Gio, GLib,
         entry: {namespace}, importModule, settle, createMenu: () => new Menu(),
         get saved() { return saved; }, get indicator() { return indicator; },
         get toggle() { return indicator.quickSettingsItems[0]; },

@@ -8,11 +8,12 @@ The extension now uses the CLI directly for all VPN commands.
 
 | Area | Existing behavior |
 | --- | --- |
-| Executables | Prefer the CLI on PATH, then `/opt/adguardvpn_cli/adguardvpn-cli`. Use that CLI for status, location listing, connect and disconnect. |
+| Executables | Prefer the CLI on PATH, then `/opt/adguardvpn_cli/adguardvpn-cli`. Use that CLI for status, location listing, connect, disconnect, and site exclusions. |
 | Preferences | Default to `US`. Read legacy city text and JSON `{location, iso}`. Reject empty, oversized and control-character locations. Save only after a successful connection command or a confirmed CLI status. |
 | Locations | Strip terminal control sequences, parse multi-space/tab columns, deduplicate by country code and city, accept decimal points/commas and optional `ms`. Keep missing latency as null. |
 | Navigation | Preserve country order. Sort measured cities by ascending latency, then name; put unmeasured cities last. Back remains outside the scrolling area. Reset scroll on navigation and reopening. |
 | Connection | Use the saved location for the toggle; disconnect before switching. Selecting the current city does not reconnect. Global fastest uses `connect -f`; country fastest refreshes latency and requires a measured city. |
+| Site exclusions | Add one validated domain to the General list through the desktop user’s CLI. Check the saved list before reporting success and read the active mode without changing it. Serialize saves with connection actions. |
 | Status | Poll every eight seconds. Parse explicit connected/disconnected output. `FASTEST` confirms a connection without inventing a city. Unknown status retains the last confirmed indicator state. Discard replies and errors from status checks that began before a newer connection action, and refresh after that action. |
 | Grace periods | For 30 seconds after an accepted connection show `Connecting…` and suppress repeated toggle clicks. Unknown status shows `Checking VPN…` for 12 seconds, then `Status unavailable`. |
 | Failures | Show the CLI error and offer **Retry in Terminal**. Launch the terminal only when the user selects that action, with the location passed as a positional argument. A failed disconnect prevents a subsequent connect. |

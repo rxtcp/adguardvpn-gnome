@@ -17,6 +17,7 @@ official AdGuard or GNOME extension.
 - Use the ⚡ button next to a country to connect to the city with its lowest reported ping.
 - Do not edit existing corporate OpenVPN or NetworkManager connection profiles.
   System-wide routing and DNS still need to be verified when both VPNs are on.
+- Add a domain to the AdGuard VPN General exclusion list from GNOME.
 - English user interface.
 
 See [extension/README.md](extension/README.md) for UI details and troubleshooting.
@@ -44,10 +45,14 @@ See [extension/README.md](extension/README.md) for UI details and troubleshootin
 
 For removal, follow [Uninstallation](#uninstallation) below.
 
-The extension uses your desktop user's existing AdGuard VPN profile, including
-its site exclusions. If a connection command fails, the extension shows the CLI
-error. Select **Retry in Terminal** in the server menu to run the command
-interactively and answer any administrator prompt for TUN.
+The extension uses your desktop user's existing AdGuard VPN profile. Select
+**Add Site Exclusion…** in the server menu, enter a domain such as `example.com`,
+and select **Add**. The extension confirms the saved entry in the General list.
+It takes effect when General mode is active.
+
+If a connection command fails, the extension shows the CLI error. Select
+**Retry in Terminal** in the server menu to run the command interactively and
+answer any administrator prompt for TUN.
 
 ## Upgrading from an older checkout
 
