@@ -32,6 +32,25 @@ export async function createEnvironment(options = {}) {
         set_height(height) { this.height = height; }
         get_vadjustment() { return {set_value: value => { this.scroll = value; }}; }
     }
+    const orientation = {HORIZONTAL: 0, VERTICAL: 1};
+    const shellVersion = options.shellVersion ?? 51;
+    class BoxLayout extends Actor {
+        static find_property(name) {
+            if (name === 'vertical' && shellVersion < 51) return {name};
+            if (name === 'orientation' && shellVersion >= 48) return {name};
+            return null;
+        }
+        constructor(properties = {}) {
+            for (const name of ['vertical', 'orientation']) {
+                if (name in properties && !BoxLayout.find_property(name))
+                    throw new Error(`No property ${name} on StBoxLayout`);
+            }
+            super(properties);
+        }
+        get isVertical() {
+            return this.vertical === true || this.orientation === orientation.VERTICAL;
+        }
+    }
     class Label extends Actor {
         constructor(properties) { super(properties); this.clutter_text = new Actor(); }
     }
@@ -159,8 +178,9 @@ export async function createEnvironment(options = {}) {
         layoutManager: {primaryMonitor: options.noMonitor ? null : {height: options.height ?? 900}},
         panel: {statusArea: {quickSettings: {addExternalIndicator: value => { indicator = value; }}}},
     };
-    const gi = {Gio, GLib, GObject: {registerClass: type => type}, Clutter: {ActorAlign: {CENTER: 1}, KEY_Escape: 0xff1b},
-        St: {BoxLayout: Actor, Bin: Actor, Icon: Actor, Label, Entry, Button: Actor, ScrollView: Actor,
+    const gi = {Gio, GLib, GObject: {registerClass: type => type},
+        Clutter: {ActorAlign: {CENTER: 1}, Orientation: orientation, KEY_Escape: 0xff1b},
+        St: {BoxLayout, Bin: Actor, Icon: Actor, Label, Entry, Button: Actor, ScrollView: Actor,
             PolicyType: {NEVER: 0, AUTOMATIC: 1}}};
     const extensionBase = class { constructor() { this.dir = {get_child: () => ({get_child: () => ({})})}; } };
     const imports = {

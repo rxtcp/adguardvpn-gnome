@@ -29,6 +29,18 @@ test('server menu exposes the connection and refresh actions', async () => {
     app.stop();
 });
 
+for (const shellVersion of [45, 51]) {
+    test(`GNOME Shell ${shellVersion} shows the menu header and server list vertically`, async () => {
+        const app = await start({shellVersion});
+        const title = app.actors.find(actor => actor.text === 'AdGuard VPN');
+        const scroll = app.toggle.menu.box.children.find(actor => actor.policy);
+        assert.equal(title.parent.isVertical, true);
+        assert.equal(scroll.children[0].isVertical, true);
+        assert.equal(scroll.children[0].children.length, 2);
+        app.stop();
+    });
+}
+
 for (const [saved, location] of [[undefined, 'US'], ['Miami', 'Miami'], ['{"location":"Berlin","iso":"DE"}', 'Berlin'], ['{bad', 'US']]) {
     test(`toggle connects to saved/default location: ${saved}`, async () => {
         const app = await start({saved});
