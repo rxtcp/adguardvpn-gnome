@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {createEnvironment} from './gnome-environment.mjs';
+import {createEnvironment, plain} from './gnome-environment.mjs';
 
 const generalList = (...entries) => ['Exclusions for \x1b[1mGENERAL\x1b[0m mode:', ...entries].join('\n');
 const addArgs = ['site-exclusions', 'add', '--for-mode', 'general', 'example.com'];
@@ -21,10 +21,11 @@ async function setup(options) {
 
 test('passes one normalized domain as a positional argument and confirms it in the general list', async () => {
     const {app, state, exclusions, refreshes} = await setup();
-    app.commands.push({output: 'Successfully added 1 exclusion'}, {output: generalList(
+    const entries = [
         '*.other.example', 'пример.рф', '203.0.113.7:443', '[2001:db8::2]:443', '198.51.100.0/24', 'EXAMPLE.COM.',
-    )});
-    assert.equal(await exclusions.add(' Example.COM. '), 'example.com');
+    ];
+    app.commands.push({output: 'Successfully added 1 exclusion'}, {output: generalList(...entries)});
+    assert.deepEqual(plain(await exclusions.add(' Example.COM. ')), {domain: 'example.com', entries});
     assert.deepEqual(invoked(app), [addArgs, showArgs]);
     assert.deepEqual(refreshes, ['status']);
     assert.equal(state.busy, false);
@@ -46,7 +47,7 @@ for (const result of [{output: 'Already in the list'}, {success: false, output: 
     test(`a listed domain is confirmed after ${result.output}`, async () => {
         const {app, exclusions} = await setup();
         app.commands.push(result, {output: generalList('example.com')});
-        assert.equal(await exclusions.add('example.com'), 'example.com');
+        assert.equal((await exclusions.add('example.com')).domain, 'example.com');
         assert.deepEqual(invoked(app), [addArgs, showArgs]);
     });
 }
@@ -130,7 +131,7 @@ for (const [result, mode] of [
     const {app, exclusions} = await setup();
     app.commands.push(result, {}, {output: generalList('example.com')});
     assert.equal(await exclusions.readMode(), mode);
-    assert.equal(await exclusions.add('example.com'), 'example.com');
+    assert.equal((await exclusions.add('example.com')).domain, 'example.com');
     assert.deepEqual(invoked(app), [['site-exclusions', 'mode'], addArgs, showArgs]);
 });
 

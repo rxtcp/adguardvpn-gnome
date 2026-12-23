@@ -10,7 +10,7 @@
 | `src/application/connection-controller.ts` | Connect, disconnect, switch sequencing, and terminal launch and retry. |
 | `src/application/status-monitor.ts` | Eight-second polling, confirmed connection state and startup/status grace periods. |
 | `src/application/location-selection.ts` | Saved default, country resolution and display labels. |
-| `src/application/site-exclusions.ts` | CLI reads and writes for the General exclusion list, serialized with connection actions. |
+| `src/application/site-exclusions.ts` | CLI reads for the General exclusion list and saves serialized with connection actions. |
 | `src/application/server-catalog.ts` | Shared server listing and country-specific latency selection. |
 | `src/ui/` | GNOME toggle/indicator, menu header, navigation and scrollable server buttons. |
 | `extension/` | Metadata, documentation and icon copied into the build. |
@@ -70,9 +70,11 @@ prompt and check that the toggle becomes available again. Select
 **Retry in Terminal** from the keyboard and verify that a failed manual retry
 keeps the error visible until Enter.
 
-With authorization to update the test VPN profile, open **Add Site Exclusion…**
-from the keyboard and add a test domain. Verify the saved General list and the
-mode hint in Selective mode.
+Expand **Exclusions** from the keyboard and verify that the saved General list
+scrolls and the domain field and **+** button are focusable. With authorization
+to update the test VPN profile, add a test domain with Enter and confirm the
+displayed list updates in the same section. Verify the mode hint in Selective
+mode.
 
 Automated tests do not establish GNOME ABI compatibility, real CLI output on every
 release, or live network/tunnel behavior.
