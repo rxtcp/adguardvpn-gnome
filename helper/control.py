@@ -162,15 +162,19 @@ def stop():
     # The CLI's PID-file-based disconnect may not see our --no-fork process.
     # Try graceful CLI control first, then always ask systemd to stop the
     # service; SIGTERM was observed to cleanly release TUN and DNS on Fedora.
-    result = invoke([str(CLI), 'disconnect'], 20)
+    try:
+        result = invoke([str(CLI), 'disconnect'], 20)
+        cli_failure = 'AdGuard CLI had no background PID' if result.returncode != 0 else None
+    except subprocess.TimeoutExpired:
+        cli_failure = 'AdGuard CLI disconnect timed out'
     stopped = invoke([SYSTEMCTL, 'stop', UNIT], 20)
     # AdGuard may exit as soon as disconnect completes; --collect can then
     # unload the transient unit before systemctl stop reaches it.
     if stopped.returncode != 0 and is_active():
         print(stopped.stdout.strip() or 'systemd stop failed', file=sys.stderr)
         return 1
-    if result.returncode != 0:
-        print('AdGuard CLI had no background PID; stopped the systemd service instead.')
+    if cli_failure:
+        print(f'{cli_failure}; stopped the systemd service instead.')
     print('Disconnected')
     return 0
 
